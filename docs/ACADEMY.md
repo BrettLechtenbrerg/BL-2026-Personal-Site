@@ -108,6 +108,9 @@ playable by anyone who had the file's address.
   whole hour); signed out → 401; course not owned → 403; not a file the lesson
   lists → 404. On a Mac the file is still in `public/`, so `npm run dev`
   serves it directly and never goes through the gate.
+- **1 Dec 2026: lesson videos are unlisted YouTube embeds (`videoUrl`), not files.** New
+  lessons: upload the video to YouTube (Unlisted) and set `videoUrl`; don't add
+  `video-overview.mp4`. Audio still works as below.
 - **New lessons need no extra step.** Add the files as usual and push; the
   Vercel build copies them to R2. Media must sit at
   `public/academy/<slug>/<lower-case-name>.mp4|m4a|mp3|mov|webm|wav` (the build

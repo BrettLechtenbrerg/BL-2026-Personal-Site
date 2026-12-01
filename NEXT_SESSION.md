@@ -1,6 +1,16 @@
 # BL 2026 Personal Site — Next Session Restart Prompt
 
-## ▶ RESUME HERE (18 Nov 2026, Session 45: academy lesson media on Cloudflare R2 + Read Aloud on all 44 lessons, both live)
+## ▶ RESUME HERE (1 Dec 2026, Session 46: Academy videos on unlisted YouTube + smaller Deep Dives, both live)
+
+**State (1 Dec 2026):** live and checked. Plan `~/.gg/plans/bl-academy-videos-to-youtube.md`; project notes `~/Desktop/BL - Brett Lechtenberg/Projects/Academy Videos to YouTube - Dec 2026/RESUME-PROMPT.md`.
+- **`6f9c2b5`:** each of the 44 lessons plays its own unlisted YouTube video (`videoUrl`; links in the project's `youtube-links.json`); `videoFiles` removed; TV-appearance stand-ins no longer used (`PLACEHOLDER_VIDEOS` kept: `academy-lesson.mjs` writes `PLACEHOLDER_VIDEO(n)` for new lessons). The 44 `video-overview.mp4` are in `~/Backups/bl-academy-videos-2026-12-01/` (and in git history, and still on R2, unused).
+- **`eab5d7b`:** 44 Deep Dives re-encoded mono AAC 96 kbps at the same loudness (left = right in every original): 1.67 → 0.65 GB; originals `~/Backups/bl-academy-audio-2026-12-01/originals/`. R2: 88 of 88 copies verified (0.77 GB).
+- **Live-checked** with a temporary member (deleted): Fire Yourself, Master's Garden, Rockstar Team: YouTube video + both audio players play.
+- **Found:** BL deploys already left media out since 18 Nov (R2), so this did NOT reduce Vercel storage; the 75% must come from other projects (not measured yet).
+- **Batch job stopped (Brett: "do as you see fit"):** the retired agent `com.brettlechtenberg.academy-notebooklm` was still loaded (it bootouts the new label `academy-batch.bl`, so it never removed itself). With the mp4s gone it started re-making videos (Fire Yourself, 1 Dec 10:51; that file is in the video backup). Plist moved to `~/.Trash/academy-batch-stopped-2026-12-01/`. **Don't restart a BL batch until it counts a real `videoUrl` as done** (Forge PARKED #17).
+- **New BL lessons:** video → YouTube Unlisted, then `videoUrl`; don't install `video-overview.mp4`.
+
+## Earlier (18 Nov 2026, Session 45: academy lesson media on Cloudflare R2 + Read Aloud on all 44 lessons, both live)
 
 **State at close (18 Nov 2026):** everything is committed, on GitHub and live. Nothing is half-done. Brett played lessons and a Read Aloud signed in on the live site ("it sounds good"). First thing next time: open item 1 below (Vercel storage figure).
 
