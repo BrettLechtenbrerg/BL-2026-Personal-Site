@@ -180,9 +180,6 @@ export const academyModules: AcademyModule[] = [
   //----------------------------------------------------------------------------
   {
     slug: "fire-yourself",
-    videoFiles: [
-      { label: "The Fire Yourself Exercise (NotebookLM video overview)", href: "/academy/fire-yourself/video-overview.mp4" },
-    ],
     audio: [
       { label: "Read Aloud: The Fire Yourself Exercise (narrated lesson)", href: "/academy/fire-yourself/read-aloud.m4a" },
       { label: "Deep Dive: The Fire Yourself Exercise (NotebookLM audio overview)", href: "/academy/fire-yourself/deep-dive.m4a" },
@@ -192,7 +189,7 @@ export const academyModules: AcademyModule[] = [
     tagline: "Strategic Thinking",
     description:
       "A powerful thought experiment that helps you evolve your role and scale your business. Audit what you actually do all day, find the tasks only YOU can do, and build a 90-day plan to hand off the rest.",
-    videoUrl: PLACEHOLDER_VIDEO(1),
+    videoUrl: "https://www.youtube.com/embed/8JPzwY0PSjU",
     pdfs: [
       // { label: "Fire Yourself Workbook (PDF)", href: "/academy/fire-yourself/workbook.pdf" },
     ],
@@ -311,9 +308,6 @@ export const academyModules: AcademyModule[] = [
   //----------------------------------------------------------------------------
   {
     slug: "ideal-week",
-    videoFiles: [
-      { label: "The Ideal Week Designer (NotebookLM video overview)", href: "/academy/ideal-week/video-overview.mp4" },
-    ],
     audio: [
       { label: "Read Aloud: The Ideal Week Designer (narrated lesson)", href: "/academy/ideal-week/read-aloud.m4a" },
       { label: "Deep Dive: The Ideal Week Designer (NotebookLM audio overview)", href: "/academy/ideal-week/deep-dive.m4a" },
@@ -323,7 +317,7 @@ export const academyModules: AcademyModule[] = [
     tagline: "Time Mastery",
     description:
       "Design a CEO-level weekly template that protects your high-value time. Map your energy, theme your days, batch the chaos, and defend the blocks that move the needle.",
-    videoUrl: PLACEHOLDER_VIDEO(2),
+    videoUrl: "https://www.youtube.com/embed/qNCc4ckxVhc",
     pdfs: [],
     images: [],
     keyPoints: [
@@ -425,9 +419,6 @@ export const academyModules: AcademyModule[] = [
   //----------------------------------------------------------------------------
   {
     slug: "decision-journal",
-    videoFiles: [
-      { label: "The Decision Journal (NotebookLM video overview)", href: "/academy/decision-journal/video-overview.mp4" },
-    ],
     audio: [
       { label: "Read Aloud: The Decision Journal (narrated lesson)", href: "/academy/decision-journal/read-aloud.m4a" },
       { label: "Deep Dive: The Decision Journal (NotebookLM audio overview)", href: "/academy/decision-journal/deep-dive.m4a" },
@@ -437,7 +428,7 @@ export const academyModules: AcademyModule[] = [
     tagline: "Strategic Thinking",
     description:
       "Document important decisions with full context BEFORE you commit, then review outcomes to sharpen your judgment. Eliminate hindsight bias and build pattern recognition over time.",
-    videoUrl: PLACEHOLDER_VIDEO(3),
+    videoUrl: "https://www.youtube.com/embed/Z0pkLGitKCQ",
     pdfs: [],
     images: [],
     keyPoints: [
@@ -538,9 +529,6 @@ export const academyModules: AcademyModule[] = [
   //----------------------------------------------------------------------------
   {
     slug: "problem-explainer",
-    videoFiles: [
-      { label: "The Problem Explainer (NotebookLM video overview)", href: "/academy/problem-explainer/video-overview.mp4" },
-    ],
     audio: [
       { label: "Read Aloud: The Problem Explainer (narrated lesson)", href: "/academy/problem-explainer/read-aloud.m4a" },
       { label: "Deep Dive: The Problem Explainer (NotebookLM audio overview)", href: "/academy/problem-explainer/deep-dive.m4a" },
@@ -550,7 +538,7 @@ export const academyModules: AcademyModule[] = [
     tagline: "Communication",
     description:
       "Turn messy, frustrating situations into crystal-clear explanations anyone can understand. Separate symptoms from root causes, define what 'solved' looks like, and tailor the message to any audience.",
-    videoUrl: PLACEHOLDER_VIDEO(4),
+    videoUrl: "https://www.youtube.com/embed/MMlLO_9rEv0",
     pdfs: [],
     images: [],
     keyPoints: [
@@ -652,9 +640,6 @@ export const academyModules: AcademyModule[] = [
   //----------------------------------------------------------------------------
   {
     slug: "vendor-negotiation",
-    videoFiles: [
-      { label: "The Vendor Negotiation Prep (NotebookLM video overview)", href: "/academy/vendor-negotiation/video-overview.mp4" },
-    ],
     audio: [
       { label: "Read Aloud: The Vendor Negotiation Prep (narrated lesson)", href: "/academy/vendor-negotiation/read-aloud.m4a" },
       { label: "Deep Dive: The Vendor Negotiation Prep (NotebookLM audio overview)", href: "/academy/vendor-negotiation/deep-dive.m4a" },
@@ -664,7 +649,7 @@ export const academyModules: AcademyModule[] = [
     tagline: "Money Mastery",
     description:
       "Walk into every vendor conversation prepared: know your position, your leverage, and your walk-away point before the call — and stop leaving money on the table.",
-    videoUrl: PLACEHOLDER_VIDEO(5),
+    videoUrl: "https://www.youtube.com/embed/j8P7EGeAk_I",
     pdfs: [],
     images: [],
     keyPoints: [
@@ -766,9 +751,6 @@ export const academyModules: AcademyModule[] = [
   //----------------------------------------------------------------------------
   {
     slug: "partnership-evaluator",
-    videoFiles: [
-      { label: "The Partnership Evaluator (NotebookLM video overview)", href: "/academy/partnership-evaluator/video-overview.mp4" },
-    ],
     audio: [
       { label: "Read Aloud: The Partnership Evaluator (narrated lesson)", href: "/academy/partnership-evaluator/read-aloud.m4a" },
       { label: "Deep Dive: The Partnership Evaluator (NotebookLM audio overview)", href: "/academy/partnership-evaluator/deep-dive.m4a" },
@@ -778,7 +760,7 @@ export const academyModules: AcademyModule[] = [
     tagline: "Due Diligence",
     description:
       "Evaluate any partnership, joint venture, or collaboration BEFORE you commit. Surface misaligned expectations, stress-test with hard questions, and decide: proceed, proceed with caution, or walk away.",
-    videoUrl: PLACEHOLDER_VIDEO(6),
+    videoUrl: "https://www.youtube.com/embed/TtcYHBT-TBw",
     pdfs: [],
     images: [],
     keyPoints: [
@@ -880,9 +862,6 @@ export const academyModules: AcademyModule[] = [
   //----------------------------------------------------------------------------
   {
     slug: "delegation-engine",
-    videoFiles: [
-      { label: "The Delegation Engine (NotebookLM video overview)", href: "/academy/delegation-engine/video-overview.mp4" },
-    ],
     audio: [
       { label: "Read Aloud: The Delegation Engine (narrated lesson)", href: "/academy/delegation-engine/read-aloud.m4a" },
       { label: "Deep Dive: The Delegation Engine (NotebookLM audio overview)", href: "/academy/delegation-engine/deep-dive.m4a" },
@@ -892,7 +871,7 @@ export const academyModules: AcademyModule[] = [
     tagline: "Leverage",
     description:
       "Break the Owner's Trap: calculate what your time is really worth, price the low-value work you're hoarding, and build a 90-day delegation roadmap that actually sticks.",
-    videoUrl: PLACEHOLDER_VIDEO(7),
+    videoUrl: "https://www.youtube.com/embed/RGdtGgpBKIs",
     pdfs: [],
     images: [],
     keyPoints: [
@@ -994,9 +973,6 @@ export const academyModules: AcademyModule[] = [
   //----------------------------------------------------------------------------
   {
     slug: "sop-factory",
-    videoFiles: [
-      { label: "The SOP Factory (NotebookLM video overview)", href: "/academy/sop-factory/video-overview.mp4" },
-    ],
     audio: [
       { label: "Read Aloud: The SOP Factory (narrated lesson)", href: "/academy/sop-factory/read-aloud.m4a" },
       { label: "Deep Dive: The SOP Factory (NotebookLM audio overview)", href: "/academy/sop-factory/deep-dive.m4a" },
@@ -1006,7 +982,7 @@ export const academyModules: AcademyModule[] = [
     tagline: "Systems",
     description:
       "Document once, delegate forever. Extract the processes trapped in your head into clear SOPs anyone can follow — so the business stops depending on one person's availability.",
-    videoUrl: PLACEHOLDER_VIDEO(8),
+    videoUrl: "https://www.youtube.com/embed/07Ip_dAQQwA",
     pdfs: [],
     images: [],
     keyPoints: [
@@ -1108,9 +1084,6 @@ export const academyModules: AcademyModule[] = [
   //----------------------------------------------------------------------------
   {
     slug: "difficult-conversations",
-    videoFiles: [
-      { label: "The Difficult Conversations Coach (NotebookLM video overview)", href: "/academy/difficult-conversations/video-overview.mp4" },
-    ],
     audio: [
       { label: "Read Aloud: The Difficult Conversations Coach (narrated lesson)", href: "/academy/difficult-conversations/read-aloud.m4a" },
       { label: "Deep Dive: The Difficult Conversations Coach (NotebookLM audio overview)", href: "/academy/difficult-conversations/deep-dive.m4a" },
@@ -1120,7 +1093,7 @@ export const academyModules: AcademyModule[] = [
     tagline: "Leadership",
     description:
       "Transform dreaded workplace conversations — performance issues, conflicts, feedback — into growth opportunities using psychological safety and structured preparation.",
-    videoUrl: PLACEHOLDER_VIDEO(9),
+    videoUrl: "https://www.youtube.com/embed/pnjtvipn74E",
     pdfs: [],
     images: [],
     keyPoints: [
@@ -1222,9 +1195,6 @@ export const academyModules: AcademyModule[] = [
   //----------------------------------------------------------------------------
   {
     slug: "hiring-oracle",
-    videoFiles: [
-      { label: "The Hiring Oracle (NotebookLM video overview)", href: "/academy/hiring-oracle/video-overview.mp4" },
-    ],
     audio: [
       { label: "Read Aloud: The Hiring Oracle (narrated lesson)", href: "/academy/hiring-oracle/read-aloud.m4a" },
       { label: "Deep Dive: The Hiring Oracle (NotebookLM audio overview)", href: "/academy/hiring-oracle/deep-dive.m4a" },
@@ -1234,7 +1204,7 @@ export const academyModules: AcademyModule[] = [
     tagline: "People",
     description:
       "Stop gut-feel hiring. Hire for values, train for skills — with structured interviews, culture-fit assessment, and candidate scorecards that predict who will actually thrive.",
-    videoUrl: PLACEHOLDER_VIDEO(10),
+    videoUrl: "https://www.youtube.com/embed/1HIU7qVurr4",
     pdfs: [],
     images: [],
     keyPoints: [
@@ -1336,9 +1306,6 @@ export const academyModules: AcademyModule[] = [
   //----------------------------------------------------------------------------
   {
     slug: "brand-book",
-    videoFiles: [
-      { label: "The Brand Book Creator (NotebookLM video overview)", href: "/academy/brand-book/video-overview.mp4" },
-    ],
     audio: [
       { label: "Read Aloud: The Brand Book Creator (narrated lesson)", href: "/academy/brand-book/read-aloud.m4a" },
       { label: "Deep Dive: The Brand Book Creator (NotebookLM audio overview)", href: "/academy/brand-book/deep-dive.m4a" },
@@ -1348,7 +1315,7 @@ export const academyModules: AcademyModule[] = [
     tagline: "Identity",
     description:
       "Your brand book is the DNA of your business — who you are, how you sound, what you stand for. Build the North Star that keeps marketing consistent, hiring aligned, and decisions on-brand.",
-    videoUrl: PLACEHOLDER_VIDEO(11),
+    videoUrl: "https://www.youtube.com/embed/_VHw-25Hcu8",
     pdfs: [],
     images: [],
     keyPoints: [
@@ -1450,9 +1417,6 @@ export const academyModules: AcademyModule[] = [
   //----------------------------------------------------------------------------
   {
     slug: "pl-creation",
-    videoFiles: [
-      { label: "The P&L Creation System (NotebookLM video overview)", href: "/academy/pl-creation/video-overview.mp4" },
-    ],
     audio: [
       { label: "Read Aloud: The P&L Creation System (narrated lesson)", href: "/academy/pl-creation/read-aloud.m4a" },
       { label: "Deep Dive: The P&L Creation System (NotebookLM audio overview)", href: "/academy/pl-creation/deep-dive.m4a" },
@@ -1462,7 +1426,7 @@ export const academyModules: AcademyModule[] = [
     tagline: "Money Mastery",
     description:
       "A P&L is a roadmap, not just paperwork. Build a 3-year financial model with realistic revenue assumptions, honest expense categories, break-even clarity, and what-if scenarios.",
-    videoUrl: PLACEHOLDER_VIDEO(12),
+    videoUrl: "https://www.youtube.com/embed/lUiI9JgCu4Q",
     pdfs: [],
     images: [],
     keyPoints: [
@@ -1564,9 +1528,6 @@ export const academyModules: AcademyModule[] = [
   //----------------------------------------------------------------------------
   {
     slug: "referral-engine",
-    videoFiles: [
-      { label: "The Referral Engine (NotebookLM video overview)", href: "/academy/referral-engine/video-overview.mp4" },
-    ],
     audio: [
       { label: "Read Aloud: The Referral Engine (narrated lesson)", href: "/academy/referral-engine/read-aloud.m4a" },
       { label: "Deep Dive: The Referral Engine (NotebookLM audio overview)", href: "/academy/referral-engine/deep-dive.m4a" },
@@ -1576,7 +1537,7 @@ export const academyModules: AcademyModule[] = [
     tagline: "Growth",
     description:
       "Stop hoping for referrals and build a system: trackable referral links, clear rewards, and automated attribution so every advocate gets credited and every referral gets followed up.",
-    videoUrl: PLACEHOLDER_VIDEO(13),
+    videoUrl: "https://www.youtube.com/embed/e28cTWb4H2g",
     pdfs: [],
     images: [],
     keyPoints: [
@@ -1678,9 +1639,6 @@ export const academyModules: AcademyModule[] = [
   //----------------------------------------------------------------------------
   {
     slug: "ceo-dashboard",
-    videoFiles: [
-      { label: "The CEO Dashboard (NotebookLM video overview)", href: "/academy/ceo-dashboard/video-overview.mp4" },
-    ],
     audio: [
       { label: "Read Aloud: The CEO Dashboard (narrated lesson)", href: "/academy/ceo-dashboard/read-aloud.m4a" },
       { label: "Deep Dive: The CEO Dashboard (NotebookLM audio overview)", href: "/academy/ceo-dashboard/deep-dive.m4a" },
@@ -1690,7 +1648,7 @@ export const academyModules: AcademyModule[] = [
     tagline: "Visibility",
     description:
       "See the health of your entire business on one screen — revenue, customers, marketing, operations — updated automatically, without logging into five tools or asking 'how are we doing?'",
-    videoUrl: PLACEHOLDER_VIDEO(14),
+    videoUrl: "https://www.youtube.com/embed/C3EjT-TdOtM",
     pdfs: [],
     images: [],
     keyPoints: [
@@ -1791,9 +1749,6 @@ export const academyModules: AcademyModule[] = [
   //----------------------------------------------------------------------------
   {
     slug: "competitor-intelligence",
-    videoFiles: [
-      { label: "The Competitor Intelligence System (NotebookLM video overview)", href: "/academy/competitor-intelligence/video-overview.mp4" },
-    ],
     audio: [
       { label: "Read Aloud: The Competitor Intelligence System (narrated lesson)", href: "/academy/competitor-intelligence/read-aloud.m4a" },
       { label: "Deep Dive: The Competitor Intelligence System (NotebookLM audio overview)", href: "/academy/competitor-intelligence/deep-dive.m4a" },
@@ -1803,7 +1758,7 @@ export const academyModules: AcademyModule[] = [
     tagline: "Market Awareness",
     description:
       "Stop playing chess without seeing your opponent's moves. Automatically monitor competitor pricing, services, and hiring pages — and get alerted the moment anything important changes.",
-    videoUrl: PLACEHOLDER_VIDEO(15),
+    videoUrl: "https://www.youtube.com/embed/zHuS3ht-d88",
     pdfs: [],
     images: [],
     keyPoints: [
@@ -1913,9 +1868,6 @@ export const academyModules: AcademyModule[] = [
   //----------------------------------------------------------------------------
   {
     slug: "time-maze",
-    videoFiles: [
-      { label: "The Time Maze (NotebookLM video overview)", href: "/academy/time-maze/video-overview.mp4" },
-    ],
     audio: [
       { label: "Read Aloud: The Time Maze (narrated lesson)", href: "/academy/time-maze/read-aloud.m4a" },
       { label: "Deep Dive: The Time Maze (NotebookLM audio overview)", href: "/academy/time-maze/deep-dive.m4a" },
@@ -1925,7 +1877,7 @@ export const academyModules: AcademyModule[] = [
     tagline: "Reclaiming the Clock",
     description:
       "Stop racing the clock and start solving the maze. Brett's signature framework: your day is a maze, your obligations are a backpack — and there's a trick to solving any maze faster.",
-    videoUrl: PLACEHOLDER_VIDEO(16),
+    videoUrl: "https://www.youtube.com/embed/19RqVl7vhIk",
     pdfs: [],
     images: [],
     keyPoints: [
@@ -2031,15 +1983,12 @@ export const academyModules: AcademyModule[] = [
       { label: "Read Aloud: Mapping Your Values (narrated lesson)", href: "/academy/mapping-values/read-aloud.m4a" },
       { label: "Deep Dive: Mapping Your Values (NotebookLM audio overview)", href: "/academy/mapping-values/deep-dive.m4a" },
     ],
-    videoFiles: [
-      { label: "Mapping Your Values (NotebookLM video overview)", href: "/academy/mapping-values/video-overview.mp4" },
-    ],
     order: 17,
     title: "Mapping Your Values",
     tagline: "Reclaiming the Clock",
     description:
       "Time is the universal amplifier. Map your true top-ten values — not the ones pushed on you — and align your goals so every reclaimed hour amplifies what actually matters.",
-    videoUrl: PLACEHOLDER_VIDEO(17),
+    videoUrl: "https://www.youtube.com/embed/klztJ0IRwyI",
     pdfs: [],
     images: [],
     keyPoints: [
@@ -2145,15 +2094,12 @@ export const academyModules: AcademyModule[] = [
       { label: "Read Aloud: The Daily Dozen (narrated lesson)", href: "/academy/daily-dozen/read-aloud.m4a" },
       { label: "Deep Dive: The Daily Dozen (NotebookLM audio overview)", href: "/academy/daily-dozen/deep-dive.m4a" },
     ],
-    videoFiles: [
-      { label: "The Daily Dozen (NotebookLM video overview)", href: "/academy/daily-dozen/video-overview.mp4" },
-    ],
     order: 18,
     title: "The Daily Dozen",
     tagline: "Reclaiming the Clock",
     description:
       "Win your morning, win your day: build your personal set of before-9am activities — joy-bringers and stress-killers — so even a chaotic day starts accomplished and at peace.",
-    videoUrl: PLACEHOLDER_VIDEO(18),
+    videoUrl: "https://www.youtube.com/embed/WOqc5gbC88E",
     pdfs: [],
     images: [],
     keyPoints: [
@@ -2255,9 +2201,6 @@ export const academyModules: AcademyModule[] = [
   //----------------------------------------------------------------------------
   {
     slug: "five-percent",
-    videoFiles: [
-      { label: "Your 5% and Impact Zones (NotebookLM video overview)", href: "/academy/five-percent/video-overview.mp4" },
-    ],
     audio: [
       { label: "Read Aloud: Your 5% and Impact Zones (narrated lesson)", href: "/academy/five-percent/read-aloud.m4a" },
       { label: "Deep Dive: Your 5% and Impact Zones (NotebookLM audio overview)", href: "/academy/five-percent/deep-dive.m4a" },
@@ -2267,7 +2210,7 @@ export const academyModules: AcademyModule[] = [
     tagline: "Reclaiming the Clock",
     description:
       "Find the handful of activities only you can do brilliantly — your 5% — and schedule them into your daily impact zones, the 2–4 hour windows when you're naturally sharpest.",
-    videoUrl: PLACEHOLDER_VIDEO(19),
+    videoUrl: "https://www.youtube.com/embed/ALPx_KpErKY",
     pdfs: [],
     images: [],
     keyPoints: [
@@ -2369,9 +2312,6 @@ export const academyModules: AcademyModule[] = [
   //----------------------------------------------------------------------------
   {
     slug: "rules-of-freedom",
-    videoFiles: [
-      { label: "The Ten Rules of Freedom (NotebookLM video overview)", href: "/academy/rules-of-freedom/video-overview.mp4" },
-    ],
     audio: [
       { label: "Read Aloud: The Ten Rules of Freedom (narrated lesson)", href: "/academy/rules-of-freedom/read-aloud.m4a" },
       { label: "Deep Dive: The Ten Rules of Freedom (NotebookLM audio overview)", href: "/academy/rules-of-freedom/deep-dive.m4a" },
@@ -2381,7 +2321,7 @@ export const academyModules: AcademyModule[] = [
     tagline: "Reclaiming the Clock",
     description:
       "Rewire how you think about time, work, and retirement: live for right now, ride your cycles of inspiration, honor self-promises, and make retirement your worst-case scenario — not the goal.",
-    videoUrl: PLACEHOLDER_VIDEO(20),
+    videoUrl: "https://www.youtube.com/embed/a9hGSlqcxJA",
     pdfs: [],
     images: [],
     keyPoints: [
@@ -2483,9 +2423,6 @@ export const academyModules: AcademyModule[] = [
   //----------------------------------------------------------------------------
   {
     slug: "laws-of-maximization",
-    videoFiles: [
-      { label: "The Laws of Maximization (NotebookLM video overview)", href: "/academy/laws-of-maximization/video-overview.mp4" },
-    ],
     audio: [
       { label: "Read Aloud: The Laws of Maximization (narrated lesson)", href: "/academy/laws-of-maximization/read-aloud.m4a" },
       { label: "Deep Dive: The Laws of Maximization (NotebookLM audio overview)", href: "/academy/laws-of-maximization/deep-dive.m4a" },
@@ -2495,7 +2432,7 @@ export const academyModules: AcademyModule[] = [
     tagline: "Reclaiming the Clock",
     description:
       "Fifteen tactical laws for squeezing more from every hour: Parkinson's Law, the least-slack rule, embedding, batching, the post-it note philosophy, and the 30% rule that ends lateness forever.",
-    videoUrl: PLACEHOLDER_VIDEO(21),
+    videoUrl: "https://www.youtube.com/embed/74k1hN3_7lY",
     pdfs: [],
     images: [],
     keyPoints: [
@@ -2597,9 +2534,6 @@ export const academyModules: AcademyModule[] = [
   //----------------------------------------------------------------------------
   {
     slug: "harmony-acceptance",
-    videoFiles: [
-      { label: "Harmony and the Acceptance Catapult (NotebookLM video overview)", href: "/academy/harmony-acceptance/video-overview.mp4" },
-    ],
     audio: [
       { label: "Read Aloud: Harmony and the Acceptance Catapult (narrated lesson)", href: "/academy/harmony-acceptance/read-aloud.m4a" },
       { label: "Deep Dive: Harmony and the Acceptance Catapult (NotebookLM audio overview)", href: "/academy/harmony-acceptance/deep-dive.m4a" },
@@ -2609,7 +2543,7 @@ export const academyModules: AcademyModule[] = [
     tagline: "Reclaiming the Clock",
     description:
       "Stop chasing 'balance' — it doesn't exist. Build harmony across family, fitness, finances, and faith, and use the Acceptance Catapult to stop fighting reality and start compounding.",
-    videoUrl: PLACEHOLDER_VIDEO(22),
+    videoUrl: "https://www.youtube.com/embed/9rccJSPak_c",
     pdfs: [],
     images: [],
     keyPoints: [
@@ -2715,15 +2649,12 @@ export const academyModules: AcademyModule[] = [
       { label: "Read Aloud: Tools, Technology, and Making It Stick (narrated lesson)", href: "/academy/tools-and-stick/read-aloud.m4a" },
       { label: "Deep Dive: Tools, Technology, and Making It Stick (NotebookLM audio overview)", href: "/academy/tools-and-stick/deep-dive.m4a" },
     ],
-    videoFiles: [
-      { label: "Tools, Technology, and Making It Stick (NotebookLM video overview)", href: "/academy/tools-and-stick/video-overview.mp4" },
-    ],
     order: 23,
     title: "Tools, Technology, and Making It Stick",
     tagline: "Reclaiming the Clock",
     description:
       "Three free tools beat three hundred apps: capture ideas instantly, coordinate projects visibly, schedule everything. Then the part that matters — working the program so the skills never fade.",
-    videoUrl: PLACEHOLDER_VIDEO(23),
+    videoUrl: "https://www.youtube.com/embed/zcGfgLF6oxg",
     pdfs: [],
     images: [],
     keyPoints: [
@@ -2827,9 +2758,6 @@ export const academyModules: AcademyModule[] = [
 
   {
     slug: "sword-in-shrine",
-    videoFiles: [
-      { label: "Video Overview (NotebookLM)", href: "/academy/sword-in-shrine/video-overview.mp4" },
-    ],
     audio: [
       { label: "Read Aloud: The Sword in the Shrine: The Master's Edge (narrated lesson)", href: "/academy/sword-in-shrine/read-aloud.m4a" },
       { label: "Deep Dive (NotebookLM audio overview)", href: "/academy/sword-in-shrine/deep-dive.m4a" },
@@ -2838,7 +2766,7 @@ export const academyModules: AcademyModule[] = [
     title: "The Sword in the Shrine: The Master's Edge",
     tagline: "The Master's Edge Book",
     description: "The lord owned the better sword. The captain kept the better promise. Discover the three meanings of the edge — and why yesterday's sharpness belongs to yesterday.",
-    videoUrl: PLACEHOLDER_VIDEO(24),
+    videoUrl: "https://www.youtube.com/embed/abqyo-b75-0",
     pdfs: [],
     images: [],
     keyPoints: [
@@ -2936,9 +2864,6 @@ export const academyModules: AcademyModule[] = [
   },
   {
     slug: "acceptance-catapult",
-    videoFiles: [
-      { label: "The Acceptance Catapult (NotebookLM video overview)", href: "/academy/acceptance-catapult/video-overview.mp4" },
-    ],
     audio: [
       { label: "Read Aloud: The Acceptance Catapult (narrated lesson)", href: "/academy/acceptance-catapult/read-aloud.m4a" },
       { label: "Deep Dive: The Acceptance Catapult (NotebookLM audio overview)", href: "/academy/acceptance-catapult/deep-dive.m4a" },
@@ -2947,7 +2872,7 @@ export const academyModules: AcademyModule[] = [
     title: "The Acceptance Catapult",
     tagline: "The Master's Edge Book",
     description: "Liang climbed a mountain chasing the Dragon's Breath — and found a mirror instead. Acceptance isn't the soft skill it sounds like. Done right, it's a catapult.",
-    videoUrl: PLACEHOLDER_VIDEO(25),
+    videoUrl: "https://www.youtube.com/embed/C8fStuEPg_A",
     pdfs: [],
     images: [],
     keyPoints: [
@@ -3047,9 +2972,6 @@ export const academyModules: AcademyModule[] = [
   },
   {
     slug: "masters-garden",
-    videoFiles: [
-      { label: "The Master's Garden: Personal Responsibility (NotebookLM video overview)", href: "/academy/masters-garden/video-overview.mp4" },
-    ],
     audio: [
       { label: "Read Aloud: The Master's Garden: Personal Responsibility (narrated lesson)", href: "/academy/masters-garden/read-aloud.m4a" },
       { label: "Deep Dive: The Master's Garden: Personal Responsibility (NotebookLM audio overview)", href: "/academy/masters-garden/deep-dive.m4a" },
@@ -3058,7 +2980,7 @@ export const academyModules: AcademyModule[] = [
     title: "The Master's Garden: Personal Responsibility",
     tagline: "The Master's Edge Book",
     description: "You can't control the rain, the sun, or the insects — but you can always control the tending. The garden was never a distraction from the training. It IS the training.",
-    videoUrl: PLACEHOLDER_VIDEO(26),
+    videoUrl: "https://www.youtube.com/embed/ljDb3B316sk",
     pdfs: [],
     images: [],
     keyPoints: [
@@ -3156,9 +3078,6 @@ export const academyModules: AcademyModule[] = [
   },
   {
     slug: "two-beliefs",
-    videoFiles: [
-      { label: "The Two Beliefs: Fixed vs Growth Mindset (NotebookLM video overview)", href: "/academy/two-beliefs/video-overview.mp4" },
-    ],
     audio: [
       { label: "Read Aloud: The Two Beliefs: Fixed vs Growth Mindset (narrated lesson)", href: "/academy/two-beliefs/read-aloud.m4a" },
       { label: "Deep Dive: The Two Beliefs: Fixed vs Growth Mindset (NotebookLM audio overview)", href: "/academy/two-beliefs/deep-dive.m4a" },
@@ -3167,7 +3086,7 @@ export const academyModules: AcademyModule[] = [
     title: "The Two Beliefs: Fixed vs Growth Mindset",
     tagline: "The Master's Edge Book",
     description: "Master Goro never trained two students — he trained two beliefs. One boy defended a gift for seven years; the other built himself. The ceiling you keep hitting is painted on.",
-    videoUrl: PLACEHOLDER_VIDEO(27),
+    videoUrl: "https://www.youtube.com/embed/3GexN6eKGzE",
     pdfs: [],
     images: [],
     keyPoints: [
@@ -3265,9 +3184,6 @@ export const academyModules: AcademyModule[] = [
   },
   {
     slug: "burned-dojo",
-    videoFiles: [
-      { label: "The Burned Dojo: Optimism (NotebookLM video overview)", href: "/academy/burned-dojo/video-overview.mp4" },
-    ],
     audio: [
       { label: "Read Aloud: The Burned Dojo: Optimism (narrated lesson)", href: "/academy/burned-dojo/read-aloud.m4a" },
       { label: "Deep Dive: The Burned Dojo: Optimism (NotebookLM audio overview)", href: "/academy/burned-dojo/deep-dive.m4a" },
@@ -3276,7 +3192,7 @@ export const academyModules: AcademyModule[] = [
     title: "The Burned Dojo: Optimism",
     tagline: "The Master's Edge Book",
     description: "The fire decided what Master Ono lost — it didn't get to decide what he did that morning. Trained optimism isn't predicting sunshine. It's something you supply.",
-    videoUrl: PLACEHOLDER_VIDEO(28),
+    videoUrl: "https://www.youtube.com/embed/yQ3xATPj_Mg",
     pdfs: [],
     images: [],
     keyPoints: [
@@ -3374,9 +3290,6 @@ export const academyModules: AcademyModule[] = [
   },
   {
     slug: "bamboo-warrior",
-    videoFiles: [
-      { label: "The Bamboo Warrior: Resilience (NotebookLM video overview)", href: "/academy/bamboo-warrior/video-overview.mp4" },
-    ],
     audio: [
       { label: "Read Aloud: The Bamboo Warrior: Resilience (narrated lesson)", href: "/academy/bamboo-warrior/read-aloud.m4a" },
       { label: "Deep Dive: The Bamboo Warrior: Resilience (NotebookLM audio overview)", href: "/academy/bamboo-warrior/deep-dive.m4a" },
@@ -3385,7 +3298,7 @@ export const academyModules: AcademyModule[] = [
     title: "The Bamboo Warrior: Resilience",
     tagline: "The Master's Edge Book",
     description: "Getting knocked down is the curriculum. Learn the Bend-Endure-Rise framework that turns every storm — a lost client, a brutal season, a million-dollar mistake — into height.",
-    videoUrl: PLACEHOLDER_VIDEO(29),
+    videoUrl: "https://www.youtube.com/embed/q15sNQCQnXw",
     pdfs: [],
     images: [],
     keyPoints: [
@@ -3488,9 +3401,6 @@ export const academyModules: AcademyModule[] = [
   },
   {
     slug: "swordsmiths-fire",
-    videoFiles: [
-      { label: "The Swordsmith's Fire: Tenacity (NotebookLM video overview)", href: "/academy/swordsmiths-fire/video-overview.mp4" },
-    ],
     audio: [
       { label: "Read Aloud: The Swordsmith's Fire: Tenacity (narrated lesson)", href: "/academy/swordsmiths-fire/read-aloud.m4a" },
       { label: "Deep Dive: The Swordsmith's Fire: Tenacity (NotebookLM audio overview)", href: "/academy/swordsmiths-fire/deep-dive.m4a" },
@@ -3499,7 +3409,7 @@ export const academyModules: AcademyModule[] = [
     title: "The Swordsmith's Fire: Tenacity",
     tagline: "The Master's Edge Book",
     description: "The blade isn't afraid of fire — the blade is made of fire. Learn the Forging Cycle that turns week-eight moments, setbacks, and fear itself into unbreakable steel.",
-    videoUrl: PLACEHOLDER_VIDEO(30),
+    videoUrl: "https://www.youtube.com/embed/EFwhJwR94RA",
     pdfs: [],
     images: [],
     keyPoints: [
@@ -3603,9 +3513,6 @@ export const academyModules: AcademyModule[] = [
   },
   {
     slug: "one-mountain",
-    videoFiles: [
-      { label: "The One Mountain: G.R.I.T. (NotebookLM video overview)", href: "/academy/one-mountain/video-overview.mp4" },
-    ],
     audio: [
       { label: "Read Aloud: The One Mountain: G.R.I.T. (narrated lesson)", href: "/academy/one-mountain/read-aloud.m4a" },
       { label: "Deep Dive: The One Mountain: G.R.I.T. (NotebookLM audio overview)", href: "/academy/one-mountain/deep-dive.m4a" },
@@ -3614,7 +3521,7 @@ export const academyModules: AcademyModule[] = [
     title: "The One Mountain: G.R.I.T.",
     tagline: "The Master's Edge Book",
     description: "Toughness survives the storm; grit points it at the same summit for a decade. Learn the four letters Brett has drilled into forty years of students: Guts, Resilience, Intensity, Tenacity.",
-    videoUrl: PLACEHOLDER_VIDEO(31),
+    videoUrl: "https://www.youtube.com/embed/sMFTlS6mJ0k",
     pdfs: [],
     images: [],
     keyPoints: [
@@ -3717,9 +3624,6 @@ export const academyModules: AcademyModule[] = [
   },
   {
     slug: "calm-river",
-    videoFiles: [
-      { label: "The Calm River: Reappraisal Over Anxiety (NotebookLM video overview)", href: "/academy/calm-river/video-overview.mp4" },
-    ],
     audio: [
       { label: "Read Aloud: The Calm River: Reappraisal Over Anxiety (narrated lesson)", href: "/academy/calm-river/read-aloud.m4a" },
       { label: "Deep Dive: The Calm River: Reappraisal Over Anxiety (NotebookLM audio overview)", href: "/academy/calm-river/deep-dive.m4a" },
@@ -3728,7 +3632,7 @@ export const academyModules: AcademyModule[] = [
     title: "The Calm River: Reappraisal Over Anxiety",
     tagline: "The Master's Edge Book",
     description: "Anxiety is almost never about what's happening — it's about what you're pre-living. Learn the Rule of Reappraisal and the 5×5 breathing protocol that manufacture calm before the 1 percent arrives.",
-    videoUrl: PLACEHOLDER_VIDEO(32),
+    videoUrl: "https://www.youtube.com/embed/H4K13UxVZz0",
     pdfs: [],
     images: [],
     keyPoints: [
@@ -3836,14 +3740,11 @@ export const academyModules: AcademyModule[] = [
       { label: "Read Aloud: The Warrior's Ledger: Confidence (narrated lesson)", href: "/academy/warriors-ledger/read-aloud.m4a" },
       { label: "Deep Dive: The Warrior's Ledger: Confidence (NotebookLM audio overview)", href: "/academy/warriors-ledger/deep-dive.m4a" },
     ],
-    videoFiles: [
-      { label: "The Warrior's Ledger: Confidence (NotebookLM video overview)", href: "/academy/warriors-ledger/video-overview.mp4" },
-    ],
     order: 33,
     title: "The Warrior's Ledger: Confidence",
     tagline: "The Master's Edge Book",
     description: "Confidence isn't the absence of doubt — it's the presence of evidence. Learn the four-step Personal Confidence Model that Brett has built into thousands of students and tested in his own research.",
-    videoUrl: PLACEHOLDER_VIDEO(33),
+    videoUrl: "https://www.youtube.com/embed/Txn5ud0TUhY",
     pdfs: [],
     images: [],
     keyPoints: [
@@ -3951,14 +3852,11 @@ export const academyModules: AcademyModule[] = [
       { label: "Read Aloud: The Twin Tigers: Lead With Your Strengths (narrated lesson)", href: "/academy/twin-tigers/read-aloud.m4a" },
       { label: "Deep Dive: The Twin Tigers: Lead With Your Strengths (NotebookLM audio overview)", href: "/academy/twin-tigers/deep-dive.m4a" },
     ],
-    videoFiles: [
-      { label: "The Twin Tigers: Lead With Your Strengths (NotebookLM video overview)", href: "/academy/twin-tigers/video-overview.mp4" },
-    ],
     order: 34,
     title: "The Twin Tigers: Lead With Your Strengths",
     tagline: "The Master's Edge Book",
     description: "Whatever you lead with becomes the frame for everything that follows. Learn to ring your bell first, work your gaps like projects, and find the partner whose mallet matches your bell.",
-    videoUrl: PLACEHOLDER_VIDEO(34),
+    videoUrl: "https://www.youtube.com/embed/DJvCat98vh8",
     pdfs: [],
     images: [],
     keyPoints: [
@@ -4061,9 +3959,6 @@ export const academyModules: AcademyModule[] = [
   },
   {
     slug: "garden-of-words",
-    videoFiles: [
-      { label: "The Garden of Words: Compassionate Communication (NotebookLM video overview)", href: "/academy/garden-of-words/video-overview.mp4" },
-    ],
     audio: [
       { label: "Read Aloud: The Garden of Words: Compassionate Communication (narrated lesson)", href: "/academy/garden-of-words/read-aloud.m4a" },
       { label: "Deep Dive: The Garden of Words: Compassionate Communication (NotebookLM audio overview)", href: "/academy/garden-of-words/deep-dive.m4a" },
@@ -4072,7 +3967,7 @@ export const academyModules: AcademyModule[] = [
     title: "The Garden of Words: Compassionate Communication",
     tagline: "The Master's Edge Book",
     description: "You'll throw ten thousand more sentences than punches, and every one lands on someone. Train your tongue like you train your hands — with the Way of the Open Palm.",
-    videoUrl: PLACEHOLDER_VIDEO(35),
+    videoUrl: "https://www.youtube.com/embed/W2SCnQqKDxs",
     pdfs: [],
     images: [],
     keyPoints: [
@@ -4177,9 +4072,6 @@ export const academyModules: AcademyModule[] = [
   },
   {
     slug: "stone-steps",
-    videoFiles: [
-      { label: "The Stone Steps: Goal Setting (NotebookLM video overview)", href: "/academy/stone-steps/video-overview.mp4" },
-    ],
     audio: [
       { label: "Read Aloud: The Stone Steps: Goal Setting (narrated lesson)", href: "/academy/stone-steps/read-aloud.m4a" },
       { label: "Deep Dive: The Stone Steps: Goal Setting (NotebookLM audio overview)", href: "/academy/stone-steps/deep-dive.m4a" },
@@ -4188,7 +4080,7 @@ export const academyModules: AcademyModule[] = [
     title: "The Stone Steps: Goal Setting",
     tagline: "The Master's Edge Book",
     description: "Most people set goals like tourists climb mountains — staring at the summit, tripping over the next step. Masters climb with three types of goals, in the right order.",
-    videoUrl: PLACEHOLDER_VIDEO(36),
+    videoUrl: "https://www.youtube.com/embed/gq7rDvrjabo",
     pdfs: [],
     images: [],
     keyPoints: [
@@ -4291,9 +4183,6 @@ export const academyModules: AcademyModule[] = [
   },
   {
     slug: "consistent-warrior",
-    videoFiles: [
-      { label: "The Consistent Warrior: Consistency (NotebookLM video overview)", href: "/academy/consistent-warrior/video-overview.mp4" },
-    ],
     audio: [
       { label: "Read Aloud: The Consistent Warrior: Consistency (narrated lesson)", href: "/academy/consistent-warrior/read-aloud.m4a" },
       { label: "Deep Dive: The Consistent Warrior: Consistency (NotebookLM audio overview)", href: "/academy/consistent-warrior/deep-dive.m4a" },
@@ -4302,7 +4191,7 @@ export const academyModules: AcademyModule[] = [
     title: "The Consistent Warrior: Consistency",
     tagline: "The Master's Edge Book",
     description: "Inspiration is weather; consistency is climate — and you can't build anything on weather. The water shapes the stone, and consistency shapes the warrior.",
-    videoUrl: PLACEHOLDER_VIDEO(37),
+    videoUrl: "https://www.youtube.com/embed/k2gvNoKJcSk",
     pdfs: [],
     images: [],
     keyPoints: [
@@ -4409,14 +4298,11 @@ export const academyModules: AcademyModule[] = [
       { label: "Read Aloud: The Lantern Bearer: Help First (narrated lesson)", href: "/academy/lantern-bearer/read-aloud.m4a" },
       { label: "Deep Dive: The Lantern Bearer: Help First (NotebookLM audio overview)", href: "/academy/lantern-bearer/deep-dive.m4a" },
     ],
-    videoFiles: [
-      { label: "The Lantern Bearer: Help First (NotebookLM video overview)", href: "/academy/lantern-bearer/video-overview.mp4" },
-    ],
     order: 38,
     title: "The Lantern Bearer: Help First",
     tagline: "The Master's Edge Book",
     description: "Two words that matter most at the exact moment every instinct votes against them — when you're the one drowning. The lantern bearer never walks in darkness.",
-    videoUrl: PLACEHOLDER_VIDEO(38),
+    videoUrl: "https://www.youtube.com/embed/m4RjDh7RsFU",
     pdfs: [],
     images: [],
     keyPoints: [
@@ -4519,9 +4405,6 @@ export const academyModules: AcademyModule[] = [
   },
   {
     slug: "trust-trinity",
-    videoFiles: [
-      { label: "The Trust Trinity (NotebookLM video overview)", href: "/academy/trust-trinity/video-overview.mp4" },
-    ],
     audio: [
       { label: "Read Aloud: The Trust Trinity (narrated lesson)", href: "/academy/trust-trinity/read-aloud.m4a" },
       { label: "Deep Dive: The Trust Trinity (NotebookLM audio overview)", href: "/academy/trust-trinity/deep-dive.m4a" },
@@ -4530,7 +4413,7 @@ export const academyModules: AcademyModule[] = [
     title: "The Trust Trinity",
     tagline: "The Master's Edge Book",
     description: "Every owner has a trust problem — in themselves, their systems, or their people. Learn the three-legged framework that turns eighty-hour weeks into a business that compounds.",
-    videoUrl: PLACEHOLDER_VIDEO(39),
+    videoUrl: "https://www.youtube.com/embed/P4lr7wLyJ1Q",
     pdfs: [],
     images: [],
     keyPoints: [
@@ -4633,14 +4516,11 @@ export const academyModules: AcademyModule[] = [
       { label: "Read Aloud: The Master's State: Engineering Flow (narrated lesson)", href: "/academy/masters-state/read-aloud.m4a" },
       { label: "Deep Dive: The Master's State: Engineering Flow (NotebookLM audio overview)", href: "/academy/masters-state/deep-dive.m4a" },
     ],
-    videoFiles: [
-      { label: "The Master's State: Engineering Flow (NotebookLM video overview)", href: "/academy/masters-state/video-overview.mp4" },
-    ],
     order: 40,
     title: "The Master's State: Engineering Flow",
     tagline: "The Master's Edge Book",
     description: "Flow isn't a gift that descends on the worthy — it's a state with conditions, and the conditions can be engineered. Learn to oil the hinges so the door stands open when you arrive.",
-    videoUrl: PLACEHOLDER_VIDEO(40),
+    videoUrl: "https://www.youtube.com/embed/rFYhWdx7jJM",
     pdfs: [],
     images: [],
     keyPoints: [
@@ -4740,9 +4620,6 @@ export const academyModules: AcademyModule[] = [
   },
   {
     slug: "unseen-belt",
-    videoFiles: [
-      { label: "The Unseen Belt: Strong Ethical Character (NotebookLM video overview)", href: "/academy/unseen-belt/video-overview.mp4" },
-    ],
     audio: [
       { label: "Read Aloud: The Unseen Belt: Strong Ethical Character (narrated lesson)", href: "/academy/unseen-belt/read-aloud.m4a" },
       { label: "Deep Dive: The Unseen Belt: Strong Ethical Character (NotebookLM audio overview)", href: "/academy/unseen-belt/deep-dive.m4a" },
@@ -4751,7 +4628,7 @@ export const academyModules: AcademyModule[] = [
     title: "The Unseen Belt: Strong Ethical Character",
     tagline: "The Master's Edge Book",
     description: "What does your company do when you're not in the room? That answer IS your business. Character isn't installed by inspiration — it's installed by repetition, exactly like a kick.",
-    videoUrl: PLACEHOLDER_VIDEO(41),
+    videoUrl: "https://www.youtube.com/embed/cZThJzM_TjE",
     pdfs: [],
     images: [],
     keyPoints: [
@@ -4850,9 +4727,6 @@ export const academyModules: AcademyModule[] = [
   },
   {
     slug: "six-pillars",
-    videoFiles: [
-      { label: "The Six Pillars: Building Systems That Teach (NotebookLM video overview)", href: "/academy/six-pillars/video-overview.mp4" },
-    ],
     audio: [
       { label: "Read Aloud: The Six Pillars: Building Systems That Teach (narrated lesson)", href: "/academy/six-pillars/read-aloud.m4a" },
       { label: "Deep Dive: The Six Pillars: Building Systems That Teach (NotebookLM audio overview)", href: "/academy/six-pillars/deep-dive.m4a" },
@@ -4861,7 +4735,7 @@ export const academyModules: AcademyModule[] = [
     title: "The Six Pillars: Building Systems That Teach",
     tagline: "The Master's Edge Book",
     description: "Every craft has a final test, and it's never performance — it's transmission. Six pillars turn \"I know how\" into \"now they know how,\" and build a business that teaches even when you're gone.",
-    videoUrl: PLACEHOLDER_VIDEO(42),
+    videoUrl: "https://www.youtube.com/embed/LmZd9f6Vq3M",
     pdfs: [],
     images: [],
     keyPoints: [
@@ -4977,15 +4851,9 @@ export const academyModules: AcademyModule[] = [
         href: "/academy/masters-edge-framework/deep-dive.m4a",
       },
     ],
-    videoFiles: [
-      {
-        label: "Engineering Human Performance: The Master's Edge Stack (NotebookLM video overview)",
-        href: "/academy/masters-edge-framework/video-overview.mp4",
-      },
-    ],
     description:
       "The complete Master's Edge system in one sitting — the map of the room. Three pillars, three sciences, six pillars of training design, five failure modes, and the scorecard. Then prove you own it: a 26-question scenario exam.",
-    videoUrl: PLACEHOLDER_VIDEO(43),
+    videoUrl: "https://www.youtube.com/embed/729wvWCuayA",
     pdfs: [],
     images: [],
     keyPoints: [
@@ -5359,9 +5227,6 @@ export const academyModules: AcademyModule[] = [
   //----------------------------------------------------------------------------
   {
     slug: "rockstar-team",
-    videoFiles: [
-      { label: "How to Build a Rockstar Team (NotebookLM video overview)", href: "/academy/rockstar-team/video-overview.mp4" },
-    ],
     audio: [
       { label: "Deep Dive: How to Build a Rockstar Team (NotebookLM audio overview)", href: "/academy/rockstar-team/deep-dive.m4a" },
       { label: "Read Aloud: How to Build a Rockstar Team (narrated lesson)", href: "/academy/rockstar-team/read-aloud.m4a" },
@@ -5371,7 +5236,7 @@ export const academyModules: AcademyModule[] = [
     tagline: "Team Systems",
     description:
       "Fifteen strategies and forty-plus specific actions Brett used to build a long-term, dedicated team — from treating staff like rock stars to communicating the vision — plus the modern way to correct a mistake and why your millennial hires are an asset, not a problem.",
-    videoUrl: PLACEHOLDER_VIDEO(44),
+    videoUrl: "https://www.youtube.com/embed/IDKGB8llfhA",
     pdfs: [
       { label: "How To Build A Rockstar Team — workbook (PDF)", href: "/academy/rockstar-team/how-to-build-a-rockstar-team.pdf" },
     ],
