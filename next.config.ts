@@ -6,10 +6,15 @@ const nextConfig: NextConfig = {
   // serverless function bundle (250 MB cap). On Vercel it plays from R2; see rewrites().
   outputFileTracingExcludes: { "*": ["./public/academy/**"] },
   images: {
-    // Academy profile photos live in Supabase Storage (public bucket).
+    // Academy profile photos live in this site's own Supabase Storage (public bucket); any other project is refused.
     remotePatterns: [
-      { protocol: "https", hostname: "*.supabase.co", pathname: "/storage/v1/object/public/**" },
+      { protocol: "https", hostname: "yrfsquzzbgnmkfbuapfk.supabase.co", pathname: "/storage/v1/object/public/**" },
     ],
+    // Fewer sizes per picture = fewer Vercel image resizes (free plan: 5,000 a month). Subsets of the Next.js
+    // defaults, so copies Vercel already made stay valid. Replaced pictures get a new cache key, so a 31-day cache is safe.
+    deviceSizes: [640, 828, 1200, 1920],
+    imageSizes: [64, 128, 256, 384],
+    minimumCacheTTL: 2678400,
   },
   async headers() {
     return [
