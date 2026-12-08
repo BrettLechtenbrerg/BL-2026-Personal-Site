@@ -118,14 +118,14 @@ export default function Home() {
               </div>
               <div className="rail hero-grid">
                 <div className="hero-content" data-hero-content>
-                  <p className="eyebrow" data-hero-fade>Peak Performance Coaching</p>
+                  <p className="eyebrow" data-hero-fade>Peak Performance Coaching<span className="hidden sm:inline"> · </span><br className="sm:hidden" />AI Advisory</p>
                   <div className="horizon" data-horizon aria-hidden="true" />
                   <h1 id="hero-title" className="display">
-                    <span className="line"><span>Achieve More</span></span>{" "}
-                    <span className="line"><span><em>Without Doing More</em></span></span>
+                    <span className="line"><span>Learn to Perform at Your Best</span></span>{" "}
+                    <span className="line"><span><em>When the Pressure Is On</em></span></span>
                   </h1>
                   <p className="lede" data-hero-fade>
-                    Build the focus, leadership, and AI advantage to accomplish more, lead more effectively, and perform at your best, without adding more hours or overwhelm.
+                    The mindset and skills to stay sharp when stress is high: Clarify what matters, Simplify how you work, Maximize your results. Then put AI to work on the rest.
                   </p>
                   <div className="hero-ctas" data-hero-fade>
                     <a className="btn btn-cran" href={links.booking} {...ext}>
