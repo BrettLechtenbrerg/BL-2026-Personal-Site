@@ -1,5 +1,7 @@
 # BL 2026 Personal Site — Next Session Restart Prompt
 
+**8 Dec 2026: new home page hero, LIVE** (`2273a95`, Brett: "lets make the change now"; pushed from the MacBook from a clean worktree, Vercel auto-deploy, checked live at 1440 and 390 wide). Eyebrow "Peak Performance Coaching · AI Advisory" (on phones the dot hides and it breaks into two lines), headline "Learn to Perform at Your Best / When the Pressure Is On", lede "The mindset and skills to stay sharp when stress is high: Clarify what matters, Simplify how you work, Maximize your results. Then put AI to work on the rest." Only `src/app/page.tsx` changed. **Same day, speaking page hero LIVE (`242c82e`):** lines "Train Your People to Perform" / "Under Pressure", shorter lede that keeps "changed, not just entertained"; only `src/app/speaking/page.tsx` changed; checked live at 1440 and 390 wide. The home page card "Your Audience Leaves Changed, Not Just Entertained" (page.tsx line 51) was left as is. The spam-signals work below was not touched and is still not live. Record: `~/Desktop/BL - Brett Lechtenberg/Projects/2027 Growth System/HERO-PREVIEW-B.md`.
+
 ## ▶ RESUME HERE (1 Dec 2026, Session 46: Academy videos on unlisted YouTube + smaller Deep Dives, both live)
 
 **State (1 Dec 2026):** live and checked. Plan `~/.gg/plans/bl-academy-videos-to-youtube.md`; project notes `~/Desktop/BL - Brett Lechtenberg/Projects/Academy Videos to YouTube - Dec 2026/RESUME-PROMPT.md`.
