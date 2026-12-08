@@ -352,8 +352,8 @@ export default function SpeakingPage() {
           <PageHero
             id="speaking-title"
             eyebrow="Keynotes · Corporate Training · Workshops"
-            lines={["Your Audience Leaves", <><em>Changed</em>, Not Just Entertained</>]}
-            lede={<>Science-backed keynotes and training built on one promise: transformation over transaction. Every talk is grounded in the Master&apos;s Edge methodology of First Principles, Frontloading, and the strategic use of Flow, so your people don&apos;t just hear new ideas. They leave with clarity, motivation, and tools they use Monday morning.</>}
+            lines={["Train Your People to Perform", <><em>Under Pressure</em></>]}
+            lede={<>Science-backed keynotes and training that leave your audience changed, not just entertained. Every talk is built on The Master&apos;s Edge: First Principles, Frontloading and Flow. Your people leave with clarity, motivation, and tools they use Monday morning.</>}
             photo={{ src: "/heroes/speaking-phoenix-2.jpg", alt: "Brett Lechtenberg speaking at USA Martial Arts in Phoenix", w: 1920, h: 1080, pos: "50% 15%", shift: "18%" }}
             video="/videos/speaking-hero-phoenix.mp4"
             videoStart={1.5}
