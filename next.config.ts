@@ -36,6 +36,8 @@ const nextConfig: NextConfig = {
     // are left out of the deployment, so the address falls through to the members-only gate. Where the file is still
     // in /public (a Mac), it is served from there as before: these rewrites only run when no file matches.
     return [
+      // Flipbooks are static folders in public/flipbooks/<slug>/ (Forge flipbook engine); this gives them a clean address.
+      { source: "/flipbooks/:slug", destination: "/flipbooks/:slug/index.html" },
       {
         source: `/academy/:slug/:file([a-z0-9][a-z0-9-]*\\.(?:${Object.keys(MEDIA_EXTENSIONS).join("|")}))`,
         destination: "/api/media/academy/:slug/:file",
