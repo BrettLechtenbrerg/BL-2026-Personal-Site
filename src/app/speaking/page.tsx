@@ -375,39 +375,52 @@ export default function SpeakingPage() {
             </div>
           </LogoStrip>
 
-          {/* See Brett live: sizzle reel + America First feedback */}
+          {/* See Brett live: two cuts of the reel side by side (short + full) for viewer feedback (Brett, 17 Dec 2026), then America First feedback */}
           <section className="sec sec-night-2" aria-labelledby="live-title">
-            <div className="rail split split-even">
-              <div data-rise>
-                <LiveClip
-                  src="/videos/sizzle-reel-2026.mp4"
-                  poster="/videos/sizzle-reel-poster.jpg"
-                  label="Brett Lechtenberg 2026 speaker sizzle reel"
-                  aspect="wide"
-                  caption="▶ Watch the 3:27 sizzle reel (with sound)"
-                />
-              </div>
-              <div className="live-copy" data-rise>
+            <div className="rail">
+              <div className="sec-head center" data-rise>
                 <p className="chip"><Play aria-hidden="true" />Live From the Room</p>
                 <h2 id="live-title" className="h2">Don&apos;t Take Our Word for It. <em>Watch.</em></h2>
                 <p className="body-lg">
-                  Three minutes, no pitch. Live keynotes, corporate trainings, and the business owners, executives, and teams Brett works with.
-                  Watch it and you&apos;ll know whether he&apos;s right for your room.
+                  Two versions, no pitch: a short one at 1:26 and the full reel at 3:27. Live keynotes, corporate trainings, and the business
+                  owners, executives, and teams Brett works with. Watch either one and you&apos;ll know whether he&apos;s right for your room.
                 </p>
-                {/* [America First] Initial text feedback from Lindsey Powers, day after the Aug 4, 2026 Super Ethical Sales & Team
-                    Building session. Swap in the formal letter of recommendation when it arrives. */}
-                <figure className="glass dquote">
-                  <Quote className="dquote-mark" aria-hidden="true" />
-                  <blockquote>&ldquo;Thank you again, Brett!! I heard some more great comments from our team that they really enjoyed your training!&rdquo;</blockquote>
-                  <figcaption>
-                    <span className="initials" aria-hidden="true">LP</span>
-                    <span>
-                      <span className="q-name">Lindsey Powers</span>
-                      <span className="q-title">America First Credit Union · Super Ethical Sales &amp; Team Building, August 2026</span>
-                    </span>
-                  </figcaption>
-                </figure>
               </div>
+              <ul className="card-grid cols-2 reel-pair" data-stagger>
+                <li>
+                  <LiveClip
+                    src="/videos/sizzle-reel-short-2026.mp4"
+                    poster="/videos/sizzle-reel-short-poster.jpg"
+                    label="Brett Lechtenberg 2026 speaker reel, short version"
+                    aspect="wide"
+                    caption="▶ Watch the 1:26 short version (with sound)"
+                  />
+                  <p className="reel-label"><strong>The short version</strong> · 1:26</p>
+                </li>
+                <li>
+                  <LiveClip
+                    src="/videos/sizzle-reel-2026.mp4"
+                    poster="/videos/sizzle-reel-poster.jpg"
+                    label="Brett Lechtenberg 2026 speaker sizzle reel"
+                    aspect="wide"
+                    caption="▶ Watch the 3:27 sizzle reel (with sound)"
+                  />
+                  <p className="reel-label"><strong>The full reel</strong> · 3:27</p>
+                </li>
+              </ul>
+              {/* [America First] Initial text feedback from Lindsey Powers, day after the Aug 4, 2026 Super Ethical Sales & Team
+                  Building session. Swap in the formal letter of recommendation when it arrives. */}
+              <figure className="glass dquote reel-quote" data-rise>
+                <Quote className="dquote-mark" aria-hidden="true" />
+                <blockquote>&ldquo;Thank you again, Brett!! I heard some more great comments from our team that they really enjoyed your training!&rdquo;</blockquote>
+                <figcaption>
+                  <span className="initials" aria-hidden="true">LP</span>
+                  <span>
+                    <span className="q-name">Lindsey Powers</span>
+                    <span className="q-title">America First Credit Union · Super Ethical Sales &amp; Team Building, August 2026</span>
+                  </span>
+                </figcaption>
+              </figure>
             </div>
           </section>
 
