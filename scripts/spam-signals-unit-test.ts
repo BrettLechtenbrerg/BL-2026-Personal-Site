@@ -1,7 +1,7 @@
 // node --test --experimental-strip-types scripts/spam-signals-unit-test.ts
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spamReasonIn, isRandomWord, hasStuffedGmailDots } from '../src/lib/spam-signals.ts';
+import { spamReasonIn, isRandomWord, hasStuffedGmailDots, hasBlockedEmailDomain } from '../src/lib/spam-signals.ts';
 
 const person = { firstName: 'Maria', lastName: 'DeLaCruz', email: 'maria.delacruz@gmail.com', company: 'DeLaCruz Roofing', message: 'I would like Brett to speak at our event.' };
 
@@ -36,4 +36,14 @@ test('fields that are not typed by a person are ignored, and odd input never thr
   assert.equal(spamReasonIn({ name: 42, email: null, message: undefined }), null);
   assert.equal(isRandomWord(''), false);
   assert.equal(hasStuffedGmailDots('not an email'), false);
+});
+
+test('the 2 Dec 2026 loan-pitch sender is blocked by domain', () => {
+  assert.equal(spamReasonIn({ ...person, name: 'Dave Moore', email: 'bmoore76@team.hollylodge.co', organization: 'New York Savings' }), 'blocked-domain');
+  assert.equal(spamReasonIn({ ...person, email: ' Someone@HollyLodge.co ' }), 'blocked-domain');
+  assert.equal(spamReasonIn({ ...person, contactEmail: 'sales@marinerco.co' }), 'blocked-domain');
+  for (const email of ['dave@nothollylodge.co', 'dave@hollylodge.com', 'hollylodge.co@gmail.com', 'dave@hollylodge.co.uk']) {
+    assert.equal(spamReasonIn({ ...person, email }), null, email);
+  }
+  assert.equal(hasBlockedEmailDomain('not an email'), false);
 });

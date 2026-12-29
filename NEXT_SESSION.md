@@ -4,6 +4,18 @@
 
 ## ▶ RESUME HERE (1 Dec 2026, Session 46: Academy videos on unlisted YouTube + smaller Deep Dives, both live)
 
+**2 Dec 2026 (Session 47): speaker-form spam, LIVE 29 Dec 2026 (Brett: "make the propossed change live").** A "Speaker form filled out"
+notice arrived 1 Dec 8:49 PM Mountain: "Dave Moore, New York Savings", bmoore76@team.hollylodge.co. It is a sales pitch from a
+business-loan company (hollylodge.co, registered 6 Aug 2026, forwards to marinerco.co "Mariner Business Funding"). Brett: "ditch
+this turkey and add them to any lists you can".
+- **Done:** `src/lib/spam-signals.ts` now refuses the email domains `hollylodge.co` and `marinerco.co` (subdomains
+  too; reason `blocked-domain`, same 422 answer). Tests 4 of 4 pass, tsc and eslint clean. New spam domains go in
+  `BLOCKED_EMAIL_DOMAINS`.
+- **Not done:** the contact in GoHighLevel (no working GHL key on this Mac: `.env.local` holds empty values; Brett deletes it or
+  marks it DND in the dashboard). Not in Twenty (checked). Which door it used is unknown (site form or the public GHL webhook; see
+  the ⭐ open item below), so the block only helps for entries that come through the site.
+- **Offered, not decided:** refuse entries with the same text pasted into several boxes; an abuse report to the registrar (Dynadot).
+
 **State (1 Dec 2026):** live and checked. Plan `~/.gg/plans/bl-academy-videos-to-youtube.md`; project notes `~/Desktop/BL - Brett Lechtenberg/Projects/Academy Videos to YouTube - Dec 2026/RESUME-PROMPT.md`.
 - **`6f9c2b5`:** each of the 44 lessons plays its own unlisted YouTube video (`videoUrl`; links in the project's `youtube-links.json`); `videoFiles` removed; TV-appearance stand-ins no longer used (`PLACEHOLDER_VIDEOS` kept: `academy-lesson.mjs` writes `PLACEHOLDER_VIDEO(n)` for new lessons). The 44 `video-overview.mp4` are in `~/Backups/bl-academy-videos-2026-12-01/` (and in git history, and still on R2, unused).
 - **`eab5d7b`:** 44 Deep Dives re-encoded mono AAC 96 kbps at the same loudness (left = right in every original): 1.67 → 0.65 GB; originals `~/Backups/bl-academy-audio-2026-12-01/originals/`. R2: 88 of 88 copies verified (0.77 GB).

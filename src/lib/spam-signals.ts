@@ -11,6 +11,17 @@ const TEXT_KEYS = [
 
 const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 
+// Senders of sales pitches through the forms (subdomains included). 2 Dec 2026: "Dave Moore, New York
+// Savings" used team.hollylodge.co, which forwards to marinerco.co (business loans).
+const BLOCKED_EMAIL_DOMAINS = ['hollylodge.co', 'marinerco.co'];
+
+export function hasBlockedEmailDomain(email: string): boolean {
+  const at = email.lastIndexOf('@');
+  if (at < 0) return false;
+  const domain = email.slice(at + 1).trim().toLowerCase();
+  return BLOCKED_EMAIL_DOMAINS.some((d) => domain === d || domain.endsWith(`.${d}`));
+}
+
 // "DeLaCruz" and "TaeKwonDo" have 2 lower-to-upper jumps; random strings have more.
 export function isRandomWord(word: string): boolean {
   return /^[A-Za-z]{8,}$/.test(word) && (word.match(/[a-z][A-Z]/g) || []).length >= 3;
@@ -26,6 +37,7 @@ export function hasStuffedGmailDots(email: string): boolean {
 export function spamReasonIn(body: Record<string, unknown>): string | null {
   for (const key of EMAIL_KEYS) {
     if (hasStuffedGmailDots(text(body[key]))) return 'gmail-dot-stuffing';
+    if (hasBlockedEmailDomain(text(body[key]))) return 'blocked-domain';
   }
   for (const key of TEXT_KEYS) {
     if (text(body[key]).split(/\s+/).some(isRandomWord)) return `random-text-${key}`;
