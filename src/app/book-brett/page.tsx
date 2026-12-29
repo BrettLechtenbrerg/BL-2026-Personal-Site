@@ -149,7 +149,8 @@ export default function BookBrettPage() {
 
           <section className="sec sec-paper" aria-label="Booking request">
             <div className="rail book-layout">
-              {/* Form */}
+              {/* Form, then the testimonial under it: with two reels the sidebar is the taller column (29 Dec 2026) */}
+              <div className="book-main">
               <div className="paper-card form-card is-calm" data-rise>
                 {isSubmitted ? (
                   <div className="form-done" role="status">
@@ -293,6 +294,22 @@ export default function BookBrettPage() {
                 )}
               </div>
 
+              {/* Testimonial */}
+              <figure className="paper-card side-quote" data-rise>
+                <blockquote>
+                  &ldquo;Brett is as good an instructor as I have been around. His training methods
+                  and information are always cutting-edge.&rdquo;
+                </blockquote>
+                <figcaption className="qcard-by">
+                  <span className="initials">MG</span>
+                  <span>
+                    <span className="q-name">Matt Gibbons</span>
+                    <span className="q-title">Murray Area Chamber of Commerce</span>
+                  </span>
+                </figcaption>
+              </figure>
+              </div>
+
               {/* Sidebar */}
               <div className="side" data-stagger>
                 {/* What to Expect */}
@@ -317,14 +334,30 @@ export default function BookBrettPage() {
                     <Play aria-hidden="true" />
                     <h3 className="dc-title">See Brett in Action</h3>
                   </div>
-                  <p className="dc-sub">The official 3:27 sizzle reel: keynotes, trainings, and live audiences.</p>
-                  <LiveClip
-                    src="/videos/sizzle-reel-2026.mp4"
-                    poster="/videos/sizzle-reel-poster.jpg"
-                    label="Brett Lechtenberg 2026 speaker sizzle reel"
-                    aspect="wide"
-                    caption="▶ Watch with sound"
-                  />
+                  <p className="dc-sub">The official speaker reel in two versions: keynotes, trainings, and live audiences.</p>
+                  {/* Both cuts, as on /speaking (Brett, 29 Dec 2026) */}
+                  <ul className="card-grid reel-pair">
+                    <li>
+                      <LiveClip
+                        src="/videos/sizzle-reel-short-2026.mp4"
+                        poster="/videos/sizzle-reel-short-poster.jpg"
+                        label="Brett Lechtenberg 2026 speaker reel, short version"
+                        aspect="wide"
+                        caption="▶ Watch with sound"
+                      />
+                      <p className="reel-label"><strong>The short version</strong> · 1:26</p>
+                    </li>
+                    <li>
+                      <LiveClip
+                        src="/videos/sizzle-reel-2026.mp4"
+                        poster="/videos/sizzle-reel-poster.jpg"
+                        label="Brett Lechtenberg 2026 speaker sizzle reel"
+                        aspect="wide"
+                        caption="▶ Watch with sound"
+                      />
+                      <p className="reel-label"><strong>The full reel</strong> · 3:27</p>
+                    </li>
+                  </ul>
                 </div>
 
                 {/* Quick Stats */}
@@ -345,21 +378,6 @@ export default function BookBrettPage() {
                     </li>
                   </ul>
                 </div>
-
-                {/* Testimonial */}
-                <figure className="paper-card side-quote">
-                  <blockquote>
-                    &ldquo;Brett is as good an instructor as I have been around. His training methods
-                    and information are always cutting-edge.&rdquo;
-                  </blockquote>
-                  <figcaption className="qcard-by">
-                    <span className="initials">MG</span>
-                    <span>
-                      <span className="q-name">Matt Gibbons</span>
-                      <span className="q-title">Murray Area Chamber of Commerce</span>
-                    </span>
-                  </figcaption>
-                </figure>
               </div>
             </div>
           </section>

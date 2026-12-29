@@ -104,11 +104,25 @@ const avRequirements = [
   "Brett may bring a videographer or set up a camera to record the session for his own promotional use. Please let us know in advance if your organization has restrictions.",
 ];
 
-// Stage and event photos (Website-Fixes spec 3.8, Sep 27 2026). Captions match
-// the /speaking gallery. More photos coming: add entries here.
+// Stage and event photos (Website-Fixes spec 3.8, Sep 27 2026; filled out 29 Dec 2026 with the rest of the
+// /speaking gallery, same facts, plus stills from the speaker reel: Juan Diego and the GEW Utah talk).
+// Only real photos here, never the reel's AI-made pictures. Add entries to this list.
 const eventPhotos = [
+  { src: "/speaking-gallery/juan-diego-keynote-1.jpg", label: "Juan Diego High School", description: "Keynote for coaches, staff, parents and players" },
   { src: "/speaking-gallery/america-first-training.jpg", label: "America First Credit Union", description: "Brett with the America First Credit Union team, Super Ethical Sales & Team Building, August 2026" },
+  { src: "/speaking-gallery/gew-utah-make-ai-your-ally.jpg", label: "Make AI Your Ally", description: "With Manny Torres at Global Entrepreneurship Week Utah, November 2026" },
+  { src: "/speaking-gallery/park-city-training-april-2026.jpg", label: "Park City, April 2026", description: "Brett training business owners in Park City" },
   { src: "/speaking-gallery/murray-chamber-training.webp", label: "Murray Chamber of Commerce", description: "Women in Business Empowerment Training, Murray Chamber of Commerce, May 2026" },
+  { src: "/speaking-gallery/speaking-2.jpg", label: "Heber Valley Chamber", description: "Financial Literacy Event, Heber Valley Chamber, Utah Valley University" },
+  { src: "/speaking-gallery/juan-diego-keynote-2.jpg", label: "Juan Diego Keynote", description: "On stage at Juan Diego High School" },
+  { src: "/speaking-gallery/speaking-1.jpg", label: "Digital Marketing Training", description: "Park City Chamber" },
+  { src: "/speaking-gallery/bbsi-masters-edge.jpg", label: "BBSI", description: "Training at BBSI for the Murray Chamber" },
+  { src: "/speaking-gallery/gew-utah-ai-book.jpg", label: "Global Entrepreneurship Week Utah", description: "Brett with Powerful AI Strategies for Business Owners, the book he wrote with Manny Torres" },
+  { src: "/speaking-gallery/speaking-4.jpg", label: "AI for Business Owners", description: "Park City Chamber, Blair Education Center" },
+  { src: "/speaking-gallery/park-city-training-october-2026.jpg", label: "Park City, October 2026", description: "Brett with a room of business owners in Park City" },
+  { src: "/speaking-gallery/speaking-3.jpg", label: "Team Building Training", description: "Blair Education Center, Park City Hospital" },
+  { src: "/speaking-gallery/murray-chamber-2.jpeg", label: "Murray Chamber", description: "Team training at Murray Chamber" },
+  { src: "/speaking-gallery/referral-community.jpg", label: "Referral Community", description: "Referral Community Event" },
 ];
 
 const shortBio = `Brett Lechtenberg is a peak performance coach, author of eight books including five bestsellers, and the creator of The Master's Edge methodology. With over 30 years as a business owner and an 8th-degree black belt, Brett brings real-world business experience, original flow state research, and proven leadership principles to every audience he serves.`;
@@ -222,8 +236,27 @@ export default function MediaKitPage() {
           <section className="sec sec-night" aria-labelledby="footage-title">
             <div className="rail">
               <KitHead id="footage-title" icon={Play}>Speaker Footage</KitHead>
-              <div className="split split-even">
-                <div data-rise>
+              {/* Both cuts of the reel, as on /speaking (Brett, 29 Dec 2026) */}
+              <div className="kit-copy reel-intro" data-rise>
+                <h3 className="h3">See What Your Audience Gets</h3>
+                <p className="body-lg">
+                  Brett&apos;s official 2026 speaker reel in two versions: a short one at 1:26 and the full reel at 3:27. Live keynotes,
+                  corporate trainings, and audience reaction.
+                </p>
+              </div>
+              <ul className="card-grid cols-2 reel-pair" data-stagger>
+                <li>
+                  <LiveClip
+                    src="/videos/sizzle-reel-short-2026.mp4"
+                    poster="/videos/sizzle-reel-short-poster.jpg"
+                    label="Brett Lechtenberg 2026 speaker reel, short version"
+                    aspect="wide"
+                    caption="▶ Watch the 1:26 short version (with sound)"
+                  />
+                  <p className="reel-label"><strong>The short version</strong> · 1:26</p>
+                  <a className="btn btn-gold" href="/videos/sizzle-reel-short-2026.mp4" download><Download className="ico" aria-hidden="true" />Download the short version</a>
+                </li>
+                <li>
                   <LiveClip
                     src="/videos/sizzle-reel-2026.mp4"
                     poster="/videos/sizzle-reel-poster.jpg"
@@ -231,18 +264,13 @@ export default function MediaKitPage() {
                     aspect="wide"
                     caption="▶ Watch the 3:27 sizzle reel (with sound)"
                   />
-                </div>
-                <div className="kit-copy" data-rise>
-                  <h3 className="h3">See What Your Audience Gets</h3>
-                  <p className="body-lg">
-                    Brett&apos;s official 2026 sizzle reel: live keynotes, corporate trainings, and audience reaction in under three and a half minutes.
-                  </p>
-                  <a className="btn btn-gold" href="/videos/sizzle-reel-2026.mp4" download><Download className="ico" aria-hidden="true" />Download the reel</a>
-                  <p className="fine">
-                    Need raw video files or additional footage for event promotion? <Link className="text-link" href="/contact">Contact us</Link>.
-                  </p>
-                </div>
-              </div>
+                  <p className="reel-label"><strong>The full reel</strong> · 3:27</p>
+                  <a className="btn btn-gold" href="/videos/sizzle-reel-2026.mp4" download><Download className="ico" aria-hidden="true" />Download the full reel</a>
+                </li>
+              </ul>
+              <p className="fine reel-fine" data-rise>
+                Need raw video files or additional footage for event promotion? <Link className="text-link" href="/contact">Contact us</Link>.
+              </p>
             </div>
           </section>
 
@@ -265,10 +293,10 @@ export default function MediaKitPage() {
               <KitHead id="events-title" icon={ImageIcon} gold>Stage and Event Photos</KitHead>
               <ul className="photo-grid is-wide" data-stagger>
                 {eventPhotos.map((p) => (
-                  <PhotoCard key={p.src} src={p.src} alt={p.description} label={p.label} description={p.description} />
+                  <PhotoCard key={p.src} src={p.src} alt={`${p.label}: ${p.description}`} label={p.label} description={p.description} />
                 ))}
               </ul>
-              <p className="kit-note">More event photos are on the way. Need something specific? <Link className="text-link" href="/contact">Contact us</Link>.</p>
+              <p className="kit-note">Need a different photo or a higher resolution? <Link className="text-link" href="/contact">Contact us</Link>.</p>
             </div>
           </section>
 
