@@ -291,12 +291,14 @@ export default function MediaKitPage() {
           <section className="sec sec-paper-2" aria-labelledby="events-title">
             <div className="rail">
               <KitHead id="events-title" icon={ImageIcon} gold>Stage and Event Photos</KitHead>
+              {/* Brett, 29 Dec 2026: make it clear these are only a few samples */}
+              <p className="body-lg kit-lede" data-rise>Just a few samples from Brett&apos;s recent keynotes, workshops, and trainings.</p>
               <ul className="photo-grid is-wide" data-stagger>
                 {eventPhotos.map((p) => (
                   <PhotoCard key={p.src} src={p.src} alt={`${p.label}: ${p.description}`} label={p.label} description={p.description} />
                 ))}
               </ul>
-              <p className="kit-note">Need a different photo or a higher resolution? <Link className="text-link" href="/contact">Contact us</Link>.</p>
+              <p className="kit-note">Looking for a different event, a different shot, or a higher resolution? <Link className="text-link" href="/contact">Contact us</Link>.</p>
             </div>
           </section>
 

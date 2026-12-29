@@ -4,6 +4,7 @@
 - **/media-kit, Speaker Footage:** both reels side by side (same `reel-pair` as /speaking), a download button under each.
 - **/book-brett:** both reels stacked in the "See Brett in Action" sidebar card. The Matt Gibbons quote moved under the form (`.book-main`) so the two columns stay even (1610 vs 1577 px at 1440 wide); `horizon-check` PASS on both pages.
 - **/media-kit, Stage and Event Photos:** 2 → 15 (`eventPhotos` in `src/app/media-kit/page.tsx`): the six other /speaking gallery photos plus seven new files in `public/speaking-gallery/` (2 Juan Diego stage stills from the reel's clean wide renders, 2 GEW Utah "Make AI Your Ally" stills, Park City April and October 2026, BBSI). Real photos only, none of the reel's AI-made pictures.
+- **Samples line (Brett, same evening: "ensure that it is clear that these are just a few samples"):** "Just a few samples from Brett's recent keynotes, workshops, and trainings." sits under the Stage and Event Photos heading (`.kit-lede`); the note under the grid now reads "Looking for a different event, a different shot, or a higher resolution?"
 - **Left out on purpose:** every Phoenix (USA Martial Arts) picture, because students, many of them children, are in them and a media kit photo is made to be downloaded and reprinted. Needs Brett's word (and Grandmaster Nottingham's OK) first.
 - **To check with Brett:** the dates on the two Park City photos come from his file names only ("4-26", "10-2026").
 

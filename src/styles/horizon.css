@@ -1017,6 +1017,7 @@ html:not(.js) .bl-h .acc-chev { display: none; }
 .bl-h .text-link:hover { text-decoration-thickness: 2px; }
 .bl-h .kit-note { margin-block-start: calc(26px * var(--bl-k)); font-size: calc(15px * var(--bl-k)); color: var(--ink-soft); }
 .bl-h .kit-note strong { color: var(--ink); }
+.bl-h .kit-lede { margin-block-end: clamp(calc(22px * var(--bl-k)), 3vh, calc(32px * var(--bl-k))); }
 .bl-h .photo-grid { display: grid; gap: calc(22px * var(--bl-k)); list-style: none; margin: 0; padding: 0; }
 @media (min-width: 640px) { .bl-h .photo-grid { grid-template-columns: 1fr 1fr; } }
 @media (min-width: 1024px) { .bl-h .photo-grid { grid-template-columns: repeat(3, 1fr); } }
