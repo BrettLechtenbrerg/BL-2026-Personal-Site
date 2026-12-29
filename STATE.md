@@ -31,6 +31,10 @@ More"**, subheadline "Build the focus, leadership, and AI advantage to
 accomplish more, lead more effectively, and perform at your best—without
 adding more hours or overwhelm." (`src/components/sections/Hero.tsx`).
 
+**29 Dec 2026:** /media-kit one-sheet card now shows fanned pictures of both sides of the speaker
+one-sheet (each opens the PDF at that page). The pictures are made from the PDF by
+`scripts/one-sheet/page-images.sh`, which `sync-branding-assets.sh` runs, so a new one-sheet updates them.
+
 **Session 35 (Oct 18):** sizzle reel v5.7 (3:27: new type system, research-based opening, AI credentials + book) replaced v5 on
 /speaking, /media-kit, /book-brett; captions 3:25 -> 3:27. Reel state: the reel folder's `RESUME_PROMPT.md`.
 

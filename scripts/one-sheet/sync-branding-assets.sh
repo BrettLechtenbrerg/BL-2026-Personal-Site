@@ -33,6 +33,8 @@ declare -a NAMES=(
   "Brett-Lechtenberg-PullUp-Banner-30x60.pdf"
 )
 
+bash "$SRC/page-images.sh"  # keeps the page pictures on /media-kit the same as the PDF
+
 failures=0
 for dest in "${DESTS[@]}"; do
   base="$(dirname "$dest")"

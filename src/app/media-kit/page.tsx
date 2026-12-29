@@ -167,6 +167,19 @@ function PhotoCard({ src, alt, label, description, contain }: { src: string; alt
   );
 }
 
+const oneSheetPages = [
+  {
+    src: "/images/one-sheet-page-1.jpg",
+    href: "/brett-lechtenberg-speaker-one-sheet.pdf#page=1",
+    alt: "Front of Brett Lechtenberg's speaker one-sheet (opens the PDF in a new tab)",
+  },
+  {
+    src: "/images/one-sheet-page-2.jpg",
+    href: "/brett-lechtenberg-speaker-one-sheet.pdf#page=2",
+    alt: "Back of the speaker one-sheet: talks and training menu (opens the PDF in a new tab)",
+  },
+];
+
 export default function MediaKitPage() {
   return (
     <>
@@ -186,10 +199,19 @@ export default function MediaKitPage() {
           <section className="sec sec-paper onesheet-sec" aria-labelledby="onesheet-title">
             <div className="rail">
               <div className="onesheet" data-rise>
-                <span className="ico-badge is-gold" aria-hidden="true"><FileText /></span>
-                <div className="onesheet-copy">
-                  <h2 id="onesheet-title">Speaker One-Sheet</h2>
-                  <p>Everything you need in a single PDF: bio, topics, testimonials &amp; more</p>
+                <div className="onesheet-head">
+                  <span className="ico-badge is-gold" aria-hidden="true"><FileText /></span>
+                  <div className="onesheet-copy">
+                    <h2 id="onesheet-title">Speaker One-Sheet</h2>
+                    <p>Everything you need in a single PDF: bio, topics, testimonials &amp; more</p>
+                  </div>
+                </div>
+                <div className="onesheet-pages">
+                  {oneSheetPages.map((p) => (
+                    <a key={p.src} href={p.href} target="_blank" rel="noopener noreferrer">
+                      <Image src={p.src} alt={p.alt} width={1100} height={1424} sizes="(min-width: 1100px) 340px, 45vw" />
+                    </a>
+                  ))}
                 </div>
                 <a className="btn btn-gold btn-lg" href="/brett-lechtenberg-speaker-one-sheet.pdf" download><Download className="ico" aria-hidden="true" />Download PDF</a>
               </div>
