@@ -1,5 +1,7 @@
 # BL 2026 Personal Site — Next Session Restart Prompt
 
+**▶ Session closed 29 Dec 2026 (evening). Nothing is half-done and nothing from it is waiting on Brett.** Everything in the block below is live, checked and on GitHub. Next time, start from whatever Brett asks for; older open items are further down this page (first: the Vercel storage figure, Session 45).
+
 **29 Dec 2026 (later): short reel everywhere the full reel is, and 15 event photos on the Media Kit, LIVE** (`331c86b`, Brett: "ensure the short and long reels appear in all the same place on the site" and "add some pictures in the stage and event photo section… its really sparse").
 - **/media-kit, Speaker Footage:** both reels side by side (same `reel-pair` as /speaking), a download button under each.
 - **/book-brett:** both reels stacked in the "See Brett in Action" sidebar card. The Matt Gibbons quote moved under the form (`.book-main`) so the two columns stay even (1610 vs 1577 px at 1440 wide); `horizon-check` PASS on both pages.
