@@ -13,11 +13,14 @@ import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { BarChart3, ExternalLink, GraduationCap, LayoutGrid, Loader2, LogOut, Menu, MessageCircle, MessageSquare, Settings2, Users, X } from 'lucide-react';
+import { BarChart3, ExternalLink, GraduationCap, LayoutGrid, ListChecks, Loader2, LogOut, Menu, MessageCircle, MessageSquare, Route, Settings2, TrendingUp, Users, X } from 'lucide-react';
 
 const NAV = [
   { href: '/hub/budget', label: 'Daily Financials', icon: BarChart3 },
   { href: '/hub/budget/setup', label: 'Monthly Budgets', icon: Settings2 },
+  { href: '/hub/follow-ups', label: 'Follow-Up List', icon: ListChecks },
+  { href: '/hub/journey', label: 'Client Journey', icon: Route },
+  { href: '/hub/upgrades', label: 'Upgrades', icon: TrendingUp },
   { href: '/hub/messaging', label: 'Messaging', icon: MessageSquare },
   { href: '/hub/academy', label: 'Academy', icon: GraduationCap },
   { href: '/hub/tools', label: 'My tools', icon: LayoutGrid },
@@ -71,7 +74,7 @@ export default function HubShell({ children }: { children: React.ReactNode }) {
           <p className="text-xs text-[#E8C84A]">Brett Lechtenberg</p>
         </div>
       </div>
-      <ul className="flex-1 px-3 py-4 space-y-1">
+      <ul className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
         {NAV.map(({ href, label, icon: Icon }) => {
           const active = isActive(pathname, href);
           return (
