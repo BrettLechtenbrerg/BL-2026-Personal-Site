@@ -1,0 +1,58 @@
+//==============================================================================
+// CRON — BL client system daily job (Vercel Cron, 13:00 UTC = 6 AM Utah in winter; vercel.json)
+//==============================================================================
+// 1. Sweep: every BL lead card made in Twenty in the last 35 days (never before
+//    1 Jan 2027) gets its follow-up schedule, so a lead whose schedule could
+//    not be saved at intake is never forgotten. Twenty is only read.
+// 2. Reports: the daily report (Tue–Sat, about the day before) and, on Mondays,
+//    the weekly report to Brett. OFF until BL_REPORTS=on in Vercel;
+//    bl_report_sends stops a second send of the same report.
+// No follow-up emails are sent from here: the Follow-Up List is personal touches only.
+// Auth: `Authorization: Bearer <CRON_SECRET>` (Vercel Cron sends it); fails
+// closed (503) when CRON_SECRET is missing.
+// Logic: src/lib/followups-sweep.ts, src/lib/bl-reports.ts (+ bl-reports-live.ts)
+//==============================================================================
+
+import { NextResponse } from 'next/server';
+import { timingSafeStringEqual } from '@/lib/hub-session';
+import { getServiceSupabase } from '@/lib/supabase-admin';
+import { denverDate } from '@/lib/budget';
+import { runReports } from '@/lib/bl-reports';
+import { liveReportDeps } from '@/lib/bl-reports-live';
+import { CT, MissingTablesError, TABLES_MISSING, must } from '@/lib/client-db';
+import { FollowupsNotSetUp } from '@/lib/followups-store';
+import { sweepTwenty } from '@/lib/followups-sweep';
+
+export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
+
+const why = (e: unknown) =>
+  e instanceof MissingTablesError || e instanceof FollowupsNotSetUp || (e instanceof Error && /does not exist|schema cache/i.test(e.message))
+    ? `not set up: ${TABLES_MISSING}`
+    : `error: ${e instanceof Error ? e.message.slice(0, 200) : 'unknown'}`;
+
+export async function GET(request: Request) {
+  const secret = process.env.CRON_SECRET;
+  if (!secret) return NextResponse.json({ error: 'CRON_SECRET not configured.' }, { status: 503 });
+  if (!timingSafeStringEqual(request.headers.get('authorization') || '', `Bearer ${secret}`)) {
+    return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 });
+  }
+  const today = denverDate();
+  const out: Record<string, unknown> = {};
+  try {
+    const db = getServiceSupabase();
+    // Ask the table first, so a missing table says so before Twenty is read at all.
+    must(await db.from(CT.followups).select('id').limit(1));
+    out.sweep = await sweepTwenty(today);
+  } catch (e) {
+    out.sweep = why(e);
+  }
+  try {
+    const results = await runReports(today, liveReportDeps(getServiceSupabase()));
+    out.reports = Object.fromEntries(Object.entries(results).map(([k, v]) => [k, /does not exist|schema cache/i.test(v) ? `not set up: ${TABLES_MISSING}` : v]));
+  } catch (e) {
+    out.reports = why(e);
+  }
+  console.log('[cron/client-system]', JSON.stringify(out));
+  return NextResponse.json(out);
+}
