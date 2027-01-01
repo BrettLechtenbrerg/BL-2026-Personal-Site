@@ -1,6 +1,8 @@
 //==============================================================================
-// CRON — BL client system daily job (Vercel Cron, 13:00 UTC = 6 AM Utah in winter; vercel.json)
+// CRON — BL client system daily job (Vercel Cron, 14:30 UTC = 7:30 AM Utah in winter; vercel.json)
 //==============================================================================
+// Runs half an hour after the budget cron's Stripe catch-up (14:00 UTC), so the
+// daily report sees yesterday's late card payments.
 // 1. Sweep: every BL lead card made in Twenty in the last 35 days (never before
 //    1 Jan 2027) gets its follow-up schedule, so a lead whose schedule could
 //    not be saved at intake is never forgotten. Twenty is only read.
