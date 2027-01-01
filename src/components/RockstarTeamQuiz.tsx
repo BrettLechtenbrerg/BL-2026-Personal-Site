@@ -19,17 +19,20 @@ import {
 } from "lucide-react";
 import { useBotProtection } from "@/lib/useBotProtection";
 import { links } from "@/lib/utils";
+import { LEAD_FORMS } from "@/content/lead-forms";
 
 // ---------------------------------------------------------------------------
 // The Rockstar Team diagnostic quiz — book lead magnet.
 // 6 scored questions (one per team-building gap from "How To Build A Rockstar
 // Team"), email capture, then a personalized diagnosis of the visitor's #1
 // team gap with the full book delivered free as the fix. Answers POST to
-// /api/team-lead → CRM webhook, which tags the contact and emails the book.
+// /api/lead (src/lib/lead.ts): the CRM, and the email with the book.
 // Mirrors the 7 Deadly Sins quiz on totalsuccessai.com.
 // ---------------------------------------------------------------------------
 
 const BOOK_PATH = "/books/how-to-build-a-rockstar-team.pdf";
+const SEND_FAILED =
+  "We could not send this. Please try again, or email brett@brettlechtenberg.com.";
 
 const ACCENT = "#9B1B30"; // brand cranberry
 const ACCENT_LIGHT = "#C4324A";
@@ -258,27 +261,24 @@ export default function RockstarTeamQuiz() {
     setSubmitting(true);
 
     try {
-      const res = await fetch("/api/team-lead", {
+      const res = await fetch("/api/lead", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(
-          withBotFields({ name, email, topGap, scores, answers })
+          withBotFields({ form_id: "team-quiz", name, email, topGap, scores, answers })
         ),
       });
 
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || "Something went wrong.");
+        throw new Error(data.error || SEND_FAILED);
       }
 
       setAnalyzeStep(0);
       setPhase("analyzing");
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Something went wrong. Please try again."
-      );
+      // A dropped connection has no server message: still name a way to reach Brett.
+      setError(err instanceof Error && err.message && !/fetch|network/i.test(err.message) ? err.message : SEND_FAILED);
     } finally {
       setSubmitting(false);
     }
@@ -525,6 +525,10 @@ export default function RockstarTeamQuiz() {
                         ? "Sending\u2026"
                         : "Reveal my #1 gap + send my free book"}
                     </button>
+
+                    <p className="text-xs text-warm-gray text-center">
+                      {LEAD_FORMS["team-quiz"].consent}
+                    </p>
                   </motion.form>
                 ) : (
                   <motion.div

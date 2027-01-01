@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { motion } from "framer-motion";
 import Script from "next/script";
+import { LEAD_FORMS } from "@/content/lead-forms";
 import {
   Zap,
   Target,
@@ -29,10 +30,11 @@ import {
 //   - Lucide icons (no react-icons on this site)
 //   - localStorage autosave, sticky section toolbar, Framer Motion transitions
 //   - PDF export (html2pdf CDN) + email-results mailto builder
-//   - GHL lead capture via /api/workbook-lead  (workflow TODO — see that file)
+//   - Lead capture via /api/lead (src/lib/lead.ts): "started" once, "completed" on export
 // ============================================================================
 
 const STORAGE_KEY = "bl_masters_edge_workbook";
+const STARTED_KEY = "bl_masters_edge_workbook_started";
 
 // ==============================
 // TYPES
@@ -324,13 +326,26 @@ export default function MastersEdgeWorkbook() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  // GHL webhook — fire-and-forget (never blocks UI)
+  // Lead capture, fire-and-forget (never blocks the workbook).
+  // "started" goes once per email address, not on every click out of the two boxes (1 Jan 2027).
+  const startedFor = useRef("");
   const sendWebhook = (event: "started" | "completed") => {
-    if (!data.participantEmail) return;
-    fetch("/api/workbook-lead", {
+    const email = data.participantEmail.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return;
+    if (event === "started") {
+      if (startedFor.current === email) return;
+      try {
+        if (localStorage.getItem(STARTED_KEY) === email) return;
+      } catch {
+        /* private mode: send anyway */
+      }
+      startedFor.current = email;
+    }
+    fetch("/api/lead", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
+        form_id: "workbook",
         name: data.participantName,
         email: data.participantEmail,
         workbook: "masters-edge",
@@ -338,7 +353,21 @@ export default function MastersEdgeWorkbook() {
         event,
         timestamp: new Date().toISOString(),
       }),
-    }).catch(() => {});
+    })
+      .then((res) => {
+        if (event !== "started") return;
+        // Remembered only once it arrived, so a failed send is tried again next time.
+        if (!res.ok) startedFor.current = "";
+        else
+          try {
+            localStorage.setItem(STARTED_KEY, email);
+          } catch {
+            /* private mode: remembered for this visit only */
+          }
+      })
+      .catch(() => {
+        if (event === "started") startedFor.current = "";
+      });
   };
 
   const currentIdx = sections.indexOf(currentSection);
@@ -586,6 +615,7 @@ export default function MastersEdgeWorkbook() {
                     className="w-full border border-black/10 rounded-lg px-3 py-2 text-base mt-1 focus:border-cranberry focus:ring-2 focus:ring-cranberry/20 outline-none"
                     placeholder="your@email.com"
                   />
+                  <p className="text-xs text-warm-gray mt-2">{LEAD_FORMS.workbook.consent}</p>
                 </div>
               </div>
             </div>

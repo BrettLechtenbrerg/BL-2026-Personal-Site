@@ -47,6 +47,23 @@ export async function setMarketingConsent(args: {
   if (error) throw new Error(`contact_consent upsert failed: ${error.message}`);
 }
 
+/**
+ * A form was sent with the consent line under its button (src/lib/lead.ts).
+ * Unsubscribes always win: someone who unsubscribed, bounced or complained
+ * stays off until a person changes it by hand.
+ */
+export async function grantFormConsent(contactId: string, source: string): Promise<"granted" | "kept-unsubscribed"> {
+  const { data, error } = await getServiceSupabase()
+    .from("contact_consent")
+    .select("email_unsubscribed_at")
+    .eq("contact_id", contactId)
+    .maybeSingle();
+  if (error) throw new Error(`contact_consent read failed: ${error.message}`);
+  if ((data as { email_unsubscribed_at?: string | null } | null)?.email_unsubscribed_at) return "kept-unsubscribed";
+  await setMarketingConsent({ contactId, channel: "email", granted: true, source });
+  return "granted";
+}
+
 //------------------------------------------------------------------------------
 // Unsubscribe tokens — HMAC(contact_id) so the link can't be forged to
 // unsubscribe someone else, and carries no PII.

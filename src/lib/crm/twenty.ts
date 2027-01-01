@@ -263,3 +263,113 @@ export async function deleteLead(contactId: string): Promise<ContactWriteResult>
   }
   return { ok: false, error: `Twenty delete failed (${res.status}).` };
 }
+
+//------------------------------------------------------------------------------
+// Lead intake (Edge cutover Part B, 1 Jan 2027): person + card + note.
+// Used by src/lib/lead.ts. These THROW with a short reason (recordLead reports
+// it to Brett); `deps` lets scripts/lead-unit-test.ts stand in for the CRM.
+//------------------------------------------------------------------------------
+
+export interface TwentyDeps {
+  fetch?: typeof fetch;
+  twentyKey?: string;
+  /** Full REST base, e.g. https://brettlechtenberg.twenty.com/rest */
+  twentyUrl?: string;
+}
+
+/** Value of the People "Business" field for brettlechtenberg.com leads (the "BL contacts" view filters on it). */
+export const TWENTY_BUSINESS = "BL";
+
+type Json = Record<string, unknown>;
+
+export async function twentyCall(deps: TwentyDeps, path: string, init?: { method?: string; body?: Json }): Promise<Json> {
+  const key = deps.twentyKey ?? process.env.TWENTY_API_KEY;
+  if (!key) throw new Error("TWENTY_API_KEY not set");
+  const base = (deps.twentyUrl ?? process.env.TWENTY_API_URL ?? BASE).replace(/\/+$/, "");
+  const method = init?.method ?? "GET";
+  const res = await (deps.fetch ?? fetch)(`${base}${path}`, {
+    method,
+    headers: { Authorization: `Bearer ${key}`, Accept: "application/json", "Content-Type": "application/json" },
+    ...(init?.body ? { body: JSON.stringify(init.body) } : {}),
+  });
+  const body = (await res.json().catch(() => ({}))) as Json;
+  if (!res.ok) throw new Error(`Twenty ${method} ${path.split("?")[0]} ${res.status}`);
+  return body;
+}
+
+const dig = (o: unknown, ...keys: string[]): unknown =>
+  keys.reduce<unknown>((v, k) => (v && typeof v === "object" ? (v as Json)[k] : undefined), o);
+const filterQs = (filter: string) => `limit=1&depth=0&filter=${encodeURIComponent(filter)}`;
+
+/**
+ * The person with this email, made if missing. Never a second person for one email.
+ * A person already there keeps their name; they are marked BL, and a phone they
+ * typed fills an empty Phones field only (a number already there is never replaced).
+ */
+export async function findOrCreatePerson(
+  p: { firstName: string; lastName: string; email: string; phone?: string },
+  deps: TwentyDeps = {},
+): Promise<{ personId: string; isNew: boolean }> {
+  const email = p.email.toLowerCase();
+  const phone = p.phone ? normalizeUsPhone(p.phone) : null;
+  const phones = phone
+    ? { primaryPhoneNumber: phone.national, primaryPhoneCallingCode: phone.callingCode, primaryPhoneCountryCode: phone.countryCode, additionalPhones: [] }
+    : null;
+  const found = dig(await twentyCall(deps, `/people?${filterQs(`emails.primaryEmail[eq]:${q(email)}`)}`), "data", "people", "0") as Json | undefined;
+  const foundId = typeof found?.id === "string" ? found.id : undefined;
+  if (!foundId) {
+    const made = await twentyCall(deps, "/people", {
+      method: "POST",
+      body: {
+        name: { firstName: p.firstName, lastName: p.lastName },
+        emails: { primaryEmail: email, additionalEmails: [] },
+        business: [TWENTY_BUSINESS],
+        ...(phones ? { phones } : {}),
+      },
+    });
+    const personId = dig(made, "data", "createPerson", "id");
+    if (typeof personId !== "string" || !personId) throw new Error("Twenty person id missing");
+    clearLeadsCache();
+    return { personId, isNew: true };
+  }
+  const has = Array.isArray(found?.business) ? (found.business as unknown[]) : [];
+  const patch: Json = {};
+  if (!has.includes(TWENTY_BUSINESS)) patch.business = [...has, TWENTY_BUSINESS];
+  if (phones && !dig(found, "phones", "primaryPhoneNumber")) patch.phones = phones;
+  if (Object.keys(patch).length) {
+    // Labels on a person who is already there never block the lead.
+    await twentyCall(deps, `/people/${encodeURIComponent(foundId)}`, { method: "PATCH", body: patch }).catch(() => undefined);
+  }
+  return { personId: foundId, isNew: false };
+}
+
+/** One card per person per name: a second download doesn't add a second card. New cards start in stage NEW. */
+export async function findOrCreateCard(
+  c: { name: string; personId: string },
+  deps: TwentyDeps = {},
+): Promise<{ opportunityId: string; isNew: boolean }> {
+  const filter = `and(name[eq]:${q(c.name)},pointOfContactId[eq]:${q(c.personId)})`;
+  const existing = dig(await twentyCall(deps, `/opportunities?${filterQs(filter)}`), "data", "opportunities", "0", "id");
+  if (typeof existing === "string" && existing) return { opportunityId: existing, isNew: false };
+  const made = await twentyCall(deps, "/opportunities", {
+    method: "POST",
+    body: { name: c.name, stage: "NEW", pointOfContactId: c.personId },
+  });
+  const opportunityId = dig(made, "data", "createOpportunity", "id");
+  if (typeof opportunityId !== "string" || !opportunityId) throw new Error("Twenty opportunity id missing");
+  return { opportunityId, isNew: true };
+}
+
+/** A note shown on both the card and the person. */
+export async function addNote(
+  n: { title: string; markdown: string; personId: string; opportunityId: string },
+  deps: TwentyDeps = {},
+): Promise<{ noteId: string }> {
+  const made = await twentyCall(deps, "/notes", { method: "POST", body: { title: n.title, bodyV2: { markdown: n.markdown } } });
+  const noteId = dig(made, "data", "createNote", "id");
+  if (typeof noteId !== "string" || !noteId) throw new Error("Twenty note id missing");
+  for (const target of [{ targetOpportunityId: n.opportunityId }, { targetPersonId: n.personId }]) {
+    await twentyCall(deps, "/noteTargets", { method: "POST", body: { noteId, ...target } });
+  }
+  return { noteId };
+}

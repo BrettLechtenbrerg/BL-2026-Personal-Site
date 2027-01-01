@@ -5,6 +5,7 @@ import { X, BookOpen, CheckCircle, Loader2 } from "lucide-react";
 import { useState } from "react";
 import Image from "next/image";
 import { useBotProtection } from "@/lib/useBotProtection";
+import { LEAD_FORMS } from "@/content/lead-forms";
 
 interface EbookModalProps {
   isOpen: boolean;
@@ -26,15 +27,15 @@ export function EbookModal({ isOpen, onClose }: EbookModalProps) {
     setError("");
 
     try {
-      // Through our own server (bot gate + spam filter), which forwards to GoHighLevel.
-      const response = await fetch("/api/ghl-form", {
+      // Our own intake (spam filter, then the CRM): src/lib/lead.ts.
+      const response = await fetch("/api/lead", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
         body: JSON.stringify(
           withBotFields({
-            form: "ebook",
+            form_id: "ebook",
             firstName,
             lastName,
             email,
@@ -52,10 +53,10 @@ export function EbookModal({ isOpen, onClose }: EbookModalProps) {
       } else if (response.status === 422) {
         setError("We could not send this form. Please email brett@brettlechtenberg.com.");
       } else {
-        setError("Something went wrong. Please try again.");
+        setError("Something went wrong. Please try again, or email brett@brettlechtenberg.com.");
       }
     } catch {
-      setError("Something went wrong. Please try again.");
+      setError("Something went wrong. Please try again, or email brett@brettlechtenberg.com.");
     } finally {
       setIsSubmitting(false);
     }
@@ -216,7 +217,7 @@ export function EbookModal({ isOpen, onClose }: EbookModalProps) {
                     </button>
 
                     <p className="text-xs text-gray-500 text-center">
-                      We respect your privacy. Unsubscribe at any time.
+                      {LEAD_FORMS.ebook.consent}
                     </p>
                   </form>
                 )}

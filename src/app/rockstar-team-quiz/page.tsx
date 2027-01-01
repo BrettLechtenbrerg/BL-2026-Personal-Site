@@ -1,5 +1,5 @@
 // ROCKSTAR TEAM QUIZ, "Horizon" page top (Group 4, 31 Oct 2026). Words unchanged (tag pre-horizon-inner-2026-10-30).
-// The quiz itself (src/components/RockstarTeamQuiz.tsx: questions, scoring, results, lead form, /api/team-lead) is untouched.
+// The quiz itself (src/components/RockstarTeamQuiz.tsx: questions, scoring, results, lead form, /api/lead) is untouched.
 // Top photo: Brett with the America First Credit Union team (speaking-gallery), lightly smoothed so it loads fast on phones.
 import type { Metadata } from "next";
 import { Header } from "@/components/layout/Header";

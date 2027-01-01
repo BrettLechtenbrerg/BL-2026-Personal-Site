@@ -11,6 +11,7 @@ import { HorizonMotion } from "@/components/horizon/HorizonMotion";
 import { HorizonPage, PageHero } from "@/components/horizon/kit";
 import { LiveClip } from "@/components/ui/LiveClip";
 import { useBotProtection } from "@/lib/useBotProtection";
+import { LEAD_FORMS } from "@/content/lead-forms";
 
 const eventTypes = [
   "Corporate Keynote",
@@ -86,15 +87,15 @@ export default function BookBrettPage() {
     setError("");
 
     try {
-      // Through our own server (bot gate + spam filter), which forwards to GoHighLevel.
-      const response = await fetch("/api/ghl-form", {
+      // Our own intake (spam filter, then the CRM): src/lib/lead.ts.
+      const response = await fetch("/api/lead", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
         body: JSON.stringify(
           withBotFields({
-            form: "book-brett",
+            form_id: "book-brett",
             name: formData.name,
             email: formData.email,
             phone: formData.phone,
@@ -125,8 +126,8 @@ export default function BookBrettPage() {
       setIsSubmitted(true);
     } catch (error) {
       console.error("Form submission error:", error);
-      // Still show success to user - webhook may return non-200 but still process
-      setIsSubmitted(true);
+      // Never a false "Request Received": a speaking request that did not arrive must be seen (1 Jan 2027).
+      setError("We could not send your request. Please try again, or email brett@brettlechtenberg.com.");
     } finally {
       setIsSubmitting(false);
     }
@@ -289,6 +290,8 @@ export default function BookBrettPage() {
                           </>
                         )}
                       </button>
+
+                      <p className="form-note">{LEAD_FORMS["book-brett"].consent}</p>
                     </form>
                   </>
                 )}

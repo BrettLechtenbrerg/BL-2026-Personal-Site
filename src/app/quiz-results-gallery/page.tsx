@@ -410,7 +410,7 @@ function FlowDiagram() {
           <DownArrow label="meanwhile, behind the scenes" />
           <FlowNode
             icon={<Cog size={16} />}
-            title="/api/team-lead → CRM webhook"
+            title="/api/lead → CRM"
             sub="Gap scores + winning gap + answers forwarded"
             accent={ACCENT}
           />

@@ -10,6 +10,7 @@ import { Footer } from "@/components/layout/Footer";
 import { HorizonMotion } from "@/components/horizon/HorizonMotion";
 import { HorizonPage, PageHero } from "@/components/horizon/kit";
 import { useBotProtection } from "@/lib/useBotProtection";
+import { LEAD_FORMS } from "@/content/lead-forms";
 
 // Revenue range options
 const revenueRanges = [
@@ -90,15 +91,15 @@ export default function ApplyPage() {
       const investmentLabel =
         investmentOptions.find((o) => o.value === formData.investmentOption)?.label ?? "Not sure yet";
 
-      // Through our own server (bot gate + spam filter), which forwards to GoHighLevel.
-      const response = await fetch("/api/ghl-form", {
+      // Our own intake (spam filter, then the CRM, with GoHighLevel's copy): src/lib/lead.ts.
+      const response = await fetch("/api/lead", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
         body: JSON.stringify(
           withBotFields({
-            form: "masters-edge-apply",
+            form_id: "masters-edge-apply",
             // Contact info
             firstName,
             lastName,
@@ -267,6 +268,7 @@ export default function ApplyPage() {
                   </button>
 
                   <p className="form-note">Brett personally reviews every application. You&apos;ll hear back within 48 hours.</p>
+                  <p className="form-note">{LEAD_FORMS["masters-edge-apply"].consent}</p>
                 </div>
               </form>
             </div>
