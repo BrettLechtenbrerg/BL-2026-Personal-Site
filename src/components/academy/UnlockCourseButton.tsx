@@ -51,6 +51,12 @@ export default function UnlockCourseButton({
         {busy ? <Loader2 className="animate-spin" size={18} /> : <Lock size={18} />}
         Unlock course{priceLabel ? ` · ${priceLabel}` : ""}
       </button>
+      <p className="mt-2 text-xs text-academy-fg/70">
+        One payment, nothing renews. Non-refundable.{" "}
+        <a href="/terms#academy-courses" className="underline hover:text-academy-fg">
+          Terms
+        </a>
+      </p>
       {error && <p className="mt-2 text-sm text-red-300">{error}</p>}
     </div>
   );

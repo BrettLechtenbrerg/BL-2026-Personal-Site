@@ -29,7 +29,7 @@ export default function TermsOfServicePage() {
             id="terms-title"
             small
             lines={["Terms of Service"]}
-            lede="Last Updated: April 4, 2026"
+            lede="Last Updated: January 1, 2027"
             photo={{ src: "/horizon/limitless-horizon.jpg", alt: "", w: 3200, h: 2133, pos: "46% 35%" }}
           />
         </HorizonPage>
@@ -100,6 +100,17 @@ export default function TermsOfServicePage() {
                   <li>We accept major credit cards and other payment methods as indicated at checkout</li>
                   <li>You are responsible for any applicable taxes</li>
                 </ul>
+                <div id="academy-courses" className="scroll-mt-28">
+                  <h3 className="text-xl font-semibold text-black mb-3">Master&apos;s Edge Academy Courses</h3>
+                  <ul className="list-disc pl-6 text-gray-700 mb-4 space-y-2">
+                    <li>Creating an Academy account is free</li>
+                    <li>Each course is a single, one-time payment. It is not a subscription, and nothing renews</li>
+                    <li>The price is shown on the course&apos;s Unlock button and again at checkout, before you pay</li>
+                    <li>Payment is handled by Stripe. When your payment goes through, the course opens in your Academy account</li>
+                    <li>Course purchases are non-refundable unless otherwise specified in writing</li>
+                    <li>Questions about a purchase? Email Brett@BrettLechtenberg.com</li>
+                  </ul>
+                </div>
               </section>
 
               <section className="mb-8">
