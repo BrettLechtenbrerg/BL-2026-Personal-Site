@@ -342,8 +342,8 @@ export function ebookEmail(lead: Lead) {
     { button: "Download the book (PDF)", url: BOOK_URL },
     "It is my guide to building, leading and keeping a team of motivated people who perform at their best.",
     {
-      before: "Your next step: not sure where to start? ",
-      link: "Take the free Rockstar Team quiz",
+      before: "A good next step: ",
+      link: "take the free Rockstar Team quiz",
       after: ". Six quick questions show you your team's #1 gap, and which part of the book to read first.",
       url: QUIZ_URL,
     },
