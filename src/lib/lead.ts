@@ -292,7 +292,7 @@ export async function recordLead(lead: Lead, deps: LeadDeps = {}): Promise<CrmRe
 }
 
 //------------------------------------------------------------------------------
-// Emails. First-pass wording: none goes to a visitor until Brett has OK'd it (emailOn in lead-forms.ts).
+// Emails. Wording OK'd by Brett on 1 Jan 2027; each form's switch is emailOn in lead-forms.ts.
 //------------------------------------------------------------------------------
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);

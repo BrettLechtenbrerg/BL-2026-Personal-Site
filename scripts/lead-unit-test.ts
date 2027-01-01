@@ -71,7 +71,7 @@ function world(opts: { forms?: Partial<Record<LeadFormId, Partial<LeadForm>>>; g
   const outbox: OutgoingEmail[] = [];
   const consents: { contactId: string; source: string }[] = [];
   const forms = Object.fromEntries(
-    (Object.keys(LEAD_FORMS) as LeadFormId[]).map((id) => [id, { ...LEAD_FORMS[id], ...(opts.forms?.[id] ?? {}) }]),
+    (Object.keys(LEAD_FORMS) as LeadFormId[]).map((id) => [id, { ...LEAD_FORMS[id], emailOn: false, ghlCopy: true, ...(opts.forms?.[id] ?? {}) }]),
   ) as Record<LeadFormId, LeadForm>;
   const deps: LeadDeps = {
     twentyKey: 'test-key',
@@ -502,4 +502,15 @@ test('the switches: no form can send the visitor two emails', () => {
     assert.ok(f.consent.includes('Brett Lechtenberg') && /unsubscribe/i.test(f.consent), id);
   }
   assert.deepEqual(BOTH_ALLOWED, ['masters-edge-apply']);
+});
+
+test('the live switches after Brett\'s yes on 1 Jan 2027', () => {
+  const live = Object.fromEntries((Object.keys(LEAD_FORMS) as LeadFormId[]).map((id) => [id, [LEAD_FORMS[id].emailOn, LEAD_FORMS[id].ghlCopy]]));
+  assert.deepEqual(live, {
+    ebook: [true, false],
+    'team-quiz': [true, false],
+    'masters-edge-apply': [true, true],
+    'book-brett': [true, false],
+    workbook: [false, false],
+  });
 });

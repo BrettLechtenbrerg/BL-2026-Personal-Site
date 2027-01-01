@@ -2,7 +2,7 @@
 // No imports: the pages, /api/lead and node --test all load it.
 //
 // The two switches per form:
-//   emailOn  - this site sends the visitor's email (off until Brett OKs the wording).
+//   emailOn  - this site sends the visitor's email. Brett OK'd the wording on 1 Jan 2027 (docs/crm/LEAD-EMAILS-FOR-BRETT.md).
 //   ghlCopy  - GoHighLevel still gets a copy, so its own emails keep going out.
 // Never both on for a form whose GoHighLevel workflow emails the visitor (two emails); scripts/lead-unit-test.ts checks it.
 
@@ -63,8 +63,8 @@ export const LEAD_FORMS = {
     consent: CONSENT_LINE,
     giftUrl: BOOK_URL,
     email: "ebook",
-    emailOn: false,
-    ghlCopy: true,
+    emailOn: true,
+    ghlCopy: false,
     ghlEnv: { default: "GHL_EBOOK_WEBHOOK_URL" },
   },
   "team-quiz": {
@@ -73,8 +73,8 @@ export const LEAD_FORMS = {
     consent: CONSENT_LINE,
     giftUrl: BOOK_URL,
     email: "quiz",
-    emailOn: false,
-    ghlCopy: true,
+    emailOn: true,
+    ghlCopy: false,
     ghlEnv: { default: "GHL_TEAM_WEBHOOK_URL" },
   },
   // Stays on GoHighLevel until its nurture emails are rebuilt (Stage 4), even after its "got it" email is on.
@@ -84,7 +84,7 @@ export const LEAD_FORMS = {
     consent: CONSENT_LINE,
     giftUrl: null,
     email: "masters-edge-apply",
-    emailOn: false,
+    emailOn: true,
     ghlCopy: true,
     ghlEnv: { default: "GHL_APPLY_WEBHOOK_URL" },
   },
@@ -94,8 +94,8 @@ export const LEAD_FORMS = {
     consent: CONSENT_LINE,
     giftUrl: null,
     email: "book-brett",
-    emailOn: false,
-    ghlCopy: true,
+    emailOn: true,
+    ghlCopy: false,
     ghlEnv: { default: "GHL_BOOK_BRETT_WEBHOOK_URL" },
   },
   workbook: {
@@ -105,7 +105,7 @@ export const LEAD_FORMS = {
     giftUrl: null,
     email: null,
     emailOn: false,
-    ghlCopy: true,
+    ghlCopy: false,
     ghlEnv: { default: "GHL_WORKBOOK_STARTED_URL", completed: "GHL_WORKBOOK_COMPLETED_URL" },
   },
 } as const satisfies Record<string, LeadForm>;
