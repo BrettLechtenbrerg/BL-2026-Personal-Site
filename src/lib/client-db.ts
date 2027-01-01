@@ -5,6 +5,7 @@
 // and weekly reports. Read-only except where a caller saves its own rows.
 // Ported from TSAI-Site lib/client-db.ts. Docs: docs/HUB-CLIENT-SYSTEM.md
 //==============================================================================
+import { NextResponse } from 'next/server';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { academyCourses } from '@/content/academy/modules';
 import { MissingTablesError, T, check, payerEmailReady } from './budget-db';
@@ -25,10 +26,11 @@ export { MissingTablesError };
 export const must = check;
 export const TABLES_MISSING = 'The database tables for this page are not set up yet.';
 
-/** What an API route answers when something went wrong: the plain "not set up" line, or the reason. */
-export function clientError(e: unknown): { error: string; status: number; notSetUp?: true } {
-  if (e instanceof MissingTablesError) return { error: TABLES_MISSING, status: 503, notSetUp: true };
-  return { error: e instanceof Error ? e.message : 'Something went wrong.', status: 500 };
+/** What an API route answers when something went wrong: the plain "not set up" line (503), or `fallback` (500, reason logged). */
+export function clientFailure(tag: string, e: unknown, fallback: string): NextResponse {
+  if (e instanceof MissingTablesError) return NextResponse.json({ error: TABLES_MISSING, notSetUp: true }, { status: 503 });
+  console.error(`[${tag}]`, e);
+  return NextResponse.json({ error: fallback }, { status: 500 });
 }
 
 /** Follow-up rows: everything for leads since `fromLeadOn`, plus anything still open. */
