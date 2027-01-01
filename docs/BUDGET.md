@@ -8,7 +8,7 @@ PMMA Budget (`~/dev/PMMA-Website-2026-Master/docs/BUDGET.md`) and fitted to Bret
 `/hub` is now the **Power Hub** (was "Comms Hub"): same login (`HUB_USERNAME` / `HUB_PASSWORD`, signed cookie in
 `src/lib/hub-session.ts`), lands on `/hub/budget`. Left menu (`src/components/hub/HubShell.tsx`, wrapped around every
 hub page except the login by `HubFrame` in `src/app/hub/layout.tsx`): Daily Financials · Monthly Budgets (renamed 20 Nov 2026 to match the TSAI hub) · Messaging ·
-Academy · CRM ("soon", for Edge CRM Phase 2). Messaging and Academy pages are unchanged inside the menu.
+Academy · CRM ("soon", for Edge CRM Phase 2). Since 1 Jan 2027 also Follow-Up List · Client Journey · Upgrades (`docs/HUB-CLIENT-SYSTEM.md`). Messaging and Academy pages are unchanged inside the menu.
 
 ## Income lines (`src/lib/budget.ts`, keys are stored in the data; labels and words can change)
 | Key | Line | Estimate |
@@ -42,7 +42,12 @@ The payments list and running total cover the whole month (tap a day to narrow i
 | Daily cron 14:00 UTC (Stripe catch-up + reminders; `CRON_SECRET`, fails closed) | `src/app/api/cron/budget/route.ts`, `vercel.json` |
 | Pages | `src/app/hub/budget/page.tsx`, `src/app/hub/budget/setup/page.tsx`, `src/components/hub/budget/*` |
 | Secrets helper (hidden typing) | `scripts/add-budget-keys.sh` (Production key + password · `--password` · `--preview`) |
-| Tests | `node --test --experimental-strip-types scripts/budget-unit-test.ts` (9) · `node --experimental-strip-types scripts/budget-e2e.ts` (27, local `next dev -p 3123`; writes only `note = 'E2E TEST'` rows + month 2099-12 and deletes them; `--demo` screenshot data, `--cleanup`) |
+| Tests | `node --test --experimental-strip-types scripts/budget-unit-test.ts` (14) · `node --experimental-strip-types scripts/budget-e2e.ts` (27, local `next dev -p 3123`; writes only `note = 'E2E TEST'` rows + month 2099-12 and deletes them; `--demo` screenshot data, `--cleanup`) |
+
+## Linking payments to people (1 Jan 2027)
+`bl_budget_entries.payer_email` (added by the client-system SQL paste) links a payment to a person for the Client
+Journey: Stripe fills it in, "Their email" on a hand-entered payment, "Link to person" on any payment. Hidden, and
+nothing else changes, until the column exists. Details: `docs/HUB-CLIENT-SYSTEM.md`.
 
 ## Stripe connection
 `BL_STRIPE_READ_KEY` = restricted key **"BL Power Hub Budget (read only)"** (`rk_live_…qZEt`) on the Brettlechtenberg

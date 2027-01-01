@@ -2,7 +2,7 @@
 // BL daily + weekly reports to Brett (Edge cutover Part B, Stage 3; 1 Jan 2027)
 //==============================================================================
 // Ported from TSAI-Site lib/tsai-reports.ts. Emailed to Brett only by
-// /api/cron/client-system (about 6 AM Utah):
+// /api/cron/client-system (14:30 UTC, about 7:30 AM Utah in winter):
 //   daily   Tuesday to Saturday mornings, about the day before: new leads,
 //           personal touches done and not done, calls booked, upgrade steps,
 //           payments.
