@@ -82,7 +82,8 @@ const firstLeadOn = (rows: FollowupRow[]) => {
   }
   return by;
 };
-const nameOf = (email: string, input: ReportInput, fu?: FollowupRow) => (fu ? personName(fu) : input.names.get(email) ?? email.split('@')[0]);
+const nameOf = (email: string, input: ReportInput, fu?: FollowupRow, payer?: string | null) =>
+  (fu ? personName(fu) : input.names.get(email) ?? (payer?.trim() || email.split('@')[0]));
 // Never the address itself: a person saved without a name shows as the part before the @.
 const upName = (u: Pick<UpgradeRow, 'name' | 'email'>) => u.name ?? u.email.split('@')[0];
 const stepTitle = (r: FollowupRow) => STEPS[r.step_key]?.title ?? r.step_key;
@@ -112,7 +113,7 @@ export function computeDaily(input: ReportInput, date: string): DailyData {
     payments: {
       count: pays.filter((p) => p.amount_cents > 0).length,
       totalCents: pays.reduce((s, p) => s + p.amount_cents, 0),
-      linked: pays.filter((p) => p.payer_email && p.amount_cents > 0).map((p) => ({ name: nameOf(p.payer_email!, input, first.get(p.payer_email!)), what: p.item || 'Payment' })),
+      linked: pays.filter((p) => p.payer_email && p.amount_cents > 0).map((p) => ({ name: nameOf(p.payer_email!, input, first.get(p.payer_email!), p.payer), what: p.item || 'Payment' })),
       unlinked: pays.filter((p) => !p.payer_email && p.amount_cents > 0).length,
     },
   };
