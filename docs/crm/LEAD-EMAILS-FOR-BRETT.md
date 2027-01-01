@@ -1,6 +1,8 @@
 # The four form emails and the line under the button
 
-**For Brett's yes or changes. 1 Jan 2027.** None of these four emails is switched on. Today GoHighLevel still sends what it has always sent.
+**APPROVED by Brett on 1 Jan 2027 ("yes, to the emails and consent") and LIVE since that evening.** The site now sends these four emails. The eBook box, the quiz, Book Brett and the workbook no longer go to GoHighLevel; the Master's Edge application still does, until its follow-up emails are rebuilt.
+
+*The rest of this page is as Brett saw it when he said yes.*
 
 **What each one is for:** the person who just sent a form gets an answer from your own site within a minute, so nobody wonders whether it arrived.
 
