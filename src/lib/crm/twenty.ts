@@ -334,6 +334,10 @@ export async function findOrCreatePerson(
   }
   const has = Array.isArray(found?.business) ? (found.business as unknown[]) : [];
   const patch: Json = {};
+  // A person saved without a name (the workbook can send the email before the name is typed) gets it now.
+  if (p.firstName && !dig(found, "name", "firstName") && !dig(found, "name", "lastName")) {
+    patch.name = { firstName: p.firstName, lastName: p.lastName };
+  }
   if (!has.includes(TWENTY_BUSINESS)) patch.business = [...has, TWENTY_BUSINESS];
   if (phones && !dig(found, "phones", "primaryPhoneNumber")) patch.phones = phones;
   if (Object.keys(patch).length) {
@@ -343,13 +347,20 @@ export async function findOrCreatePerson(
   return { personId: foundId, isNew: false };
 }
 
-/** One card per person per name: a second download doesn't add a second card. New cards start in stage NEW. */
+/**
+ * One card per person per form: a second download doesn't add a second card. New cards start in stage NEW.
+ * `prefix` ("BL · <form> · ") finds the person's card for that form whatever name was typed that time (a workbook
+ * started before the name was typed, "Bob" one day and "Robert" the next).
+ */
 export async function findOrCreateCard(
-  c: { name: string; personId: string },
+  c: { name: string; prefix?: string; personId: string },
   deps: TwentyDeps = {},
 ): Promise<{ opportunityId: string; isNew: boolean }> {
-  const filter = `and(name[eq]:${q(c.name)},pointOfContactId[eq]:${q(c.personId)})`;
-  const existing = dig(await twentyCall(deps, `/opportunities?${filterQs(filter)}`), "data", "opportunities", "0", "id");
+  const qs = `limit=60&depth=0&filter=${encodeURIComponent(`pointOfContactId[eq]:${q(c.personId)}`)}`;
+  const cards = dig(await twentyCall(deps, `/opportunities?${qs}`), "data", "opportunities");
+  const existing = (Array.isArray(cards) ? (cards as Json[]) : []).find(
+    (o) => typeof o?.name === "string" && (o.name === c.name || (!!c.prefix && o.name.startsWith(c.prefix))),
+  )?.id;
   if (typeof existing === "string" && existing) return { opportunityId: existing, isNew: false };
   const made = await twentyCall(deps, "/opportunities", {
     method: "POST",

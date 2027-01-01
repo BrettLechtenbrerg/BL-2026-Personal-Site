@@ -42,8 +42,8 @@ function standInCrm(seed: { people?: Row[] } = {}) {
       return reply(200, { data: {} });
     }
     if (method === 'GET' && path === '/opportunities') {
-      const m = /name\[eq\]:"([^"]*)",pointOfContactId\[eq\]:"([^"]*)"/.exec(filter);
-      return reply(200, { data: { opportunities: db.cards.filter((c) => c.name === m?.[1] && c.pointOfContactId === m?.[2]).slice(0, 1) } });
+      const personId = /^pointOfContactId\[eq\]:"([^"]*)"$/.exec(filter)?.[1];
+      return reply(200, { data: { opportunities: db.cards.filter((c) => c.pointOfContactId === personId) } });
     }
     if (method === 'POST' && path === '/opportunities') {
       const row = { id: `c${++n}`, ...body };
@@ -215,6 +215,27 @@ test('CRM: the same email never makes a second person or a second card for the s
   assert.match(w.crm.db.notes.at(-1)!.bodyV2.markdown, /Workbook: completed/);
 });
 
+test('CRM: one card per person per form, whatever name was typed that time', async () => {
+  // The workbook can send "started" before the name is typed (found on the live check, 1 Jan 2027).
+  const w = world();
+  await recordLead(lead('workbook', { ...WORKBOOK, name: '' }), w.deps);
+  assert.deepEqual(w.crm.db.cards.map((c) => c.name), ["BL · Master's Edge workbook · lou@park.io"]);
+  assert.deepEqual(w.crm.db.people[0].name, { firstName: '', lastName: '' });
+  const done = await recordLead(lead('workbook', { ...WORKBOOK, event: 'completed' }), w.deps);
+  assert.ok(done.ok && !done.isNewCard && !done.isNewPerson);
+  assert.equal(w.crm.db.cards.length, 1, 'no second card once the name is known');
+  assert.deepEqual(w.crm.db.people[0].name, { firstName: 'Lou', lastName: 'Park' }, 'the missing name is filled in');
+  assert.equal(w.crm.db.notes.length, 2);
+  // "Bob" one day, "Robert" the next: still one card for that form, and the name on file is kept.
+  await recordLead(lead('ebook', { ...EBOOK, firstName: 'Bob', lastName: 'Stone', email: 'bob@stone.com' }), w.deps);
+  await recordLead(lead('ebook', { ...EBOOK, firstName: 'Robert', lastName: 'Stone', email: 'bob@stone.com' }), w.deps);
+  assert.deepEqual(w.crm.db.cards.filter((c) => c.pointOfContactId === w.crm.db.people[1].id).map((c) => c.name), ['BL · Free eBook · Bob Stone']);
+  assert.equal(w.crm.db.people[1].name.firstName, 'Bob');
+  // A different form from the same person is still its own card.
+  await recordLead(lead('book-brett', { ...SPEAK, email: 'bob@stone.com' }), w.deps);
+  assert.equal(w.crm.db.cards.filter((c) => c.pointOfContactId === w.crm.db.people[1].id).length, 2);
+});
+
 test('CRM: a person already there keeps their name and phone, and is marked BL', async () => {
   const w = world({ people: [{ id: 'old1', name: { firstName: 'Daniela', lastName: 'Reyes' }, emails: { primaryEmail: 'dana@acme.com' }, business: ['TSAI'], phones: { primaryPhoneNumber: '3855550100' } }] });
   const r = await recordLead(lead('book-brett', SPEAK), w.deps);
@@ -227,7 +248,7 @@ test('CRM: a person already there keeps their name and phone, and is marked BL',
   const w2 = world({ people: [{ id: 'old2', emails: { primaryEmail: 'dana@acme.com' }, business: ['BL'] }] });
   await recordLead(lead('book-brett', SPEAK), w2.deps);
   assert.equal(w2.crm.db.people[0].phones.primaryPhoneNumber, '8015550143');
-  const w3 = world({ people: [{ id: 'old3', emails: { primaryEmail: 'maria@example.com' }, business: ['BL'] }] });
+  const w3 = world({ people: [{ id: 'old3', name: { firstName: 'Maria', lastName: 'D' }, emails: { primaryEmail: 'maria@example.com' }, business: ['BL'] }] });
   await recordLead(lead('ebook', EBOOK), w3.deps);
   assert.equal(w3.crm.calls.filter((c) => c.method === 'PATCH').length, 0);
 });

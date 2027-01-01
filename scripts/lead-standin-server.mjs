@@ -48,8 +48,8 @@ createServer(async (req, res) => {
     return send(res, 200, { data: {} });
   }
   if (path === "/twenty/rest/opportunities" && req.method === "GET") {
-    const m = /name\[eq\]:"([^"]*)",pointOfContactId\[eq\]:"([^"]*)"/.exec(filter);
-    return send(res, 200, { data: { opportunities: db.cards.filter((c) => c.name === m?.[1] && c.pointOfContactId === m?.[2]).slice(0, 1) } });
+    const personId = /^pointOfContactId\[eq\]:"([^"]*)"$/.exec(filter)?.[1];
+    return send(res, 200, { data: { opportunities: db.cards.filter((c) => c.pointOfContactId === personId) } });
   }
   if (path === "/twenty/rest/opportunities" && req.method === "POST") {
     const row = { id: randomUUID(), ...body };

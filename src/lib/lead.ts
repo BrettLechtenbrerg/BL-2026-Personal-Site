@@ -226,8 +226,9 @@ export function validateLead(
 const formsOf = (deps: LeadDeps) => deps.forms ?? LEAD_FORMS;
 export const fullName = (lead: Lead) => [lead.firstName, lead.lastName].filter(Boolean).join(" ");
 // Quotes are dropped so the card can be found again by its exact name.
+const cardPrefix = (lead: Lead, forms: Record<LeadFormId, LeadForm>) => `BL · ${forms[lead.formId].label} · `;
 export const cardName = (lead: Lead, forms: Record<LeadFormId, LeadForm> = LEAD_FORMS) =>
-  `BL · ${forms[lead.formId].label} · ${(fullName(lead) || lead.email).replace(/["\\]/g, "")}`;
+  `${cardPrefix(lead, forms)}${(fullName(lead) || lead.email).replace(/["\\]/g, "")}`;
 
 const quizLines = (lead: Lead) =>
   lead.quiz
@@ -270,7 +271,7 @@ export async function recordLead(lead: Lead, deps: LeadDeps = {}): Promise<CrmRe
       { firstName: lead.firstName, lastName: lead.lastName, email: lead.email, phone: lead.phone },
       deps,
     );
-    const card = await findOrCreateCard({ name: cardName(lead, forms), personId: person.personId }, deps);
+    const card = await findOrCreateCard({ name: cardName(lead, forms), prefix: cardPrefix(lead, forms), personId: person.personId }, deps);
     // A second eBook request says nothing new; a quiz retake, a new inquiry or "workbook completed" does.
     const noted = card.isNew || lead.details.length > 0 || !!lead.quiz;
     if (noted) {
