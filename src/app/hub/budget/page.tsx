@@ -256,7 +256,7 @@ function BudgetPage() {
                 <button onClick={() => setSelected(null)} className="px-3 py-1.5 min-h-[40px] text-sm bg-white border border-gray-300 rounded-lg text-gray-700">Show all of {monthName(data.month, false)}</button>
               )}
             </div>
-            <EntriesPanel defaultDay={selected ?? (isCurrent ? data.today : pastMonth ? summary.days[summary.days.length - 1] : data.today)} today={data.today}
+            <EntriesPanel defaultDay={selected ?? (isCurrent ? data.today : pastMonth ? summary.days[summary.days.length - 1] : data.today)} today={data.today} canLink={Boolean(data.canLink)}
               entries={listEntries} onChanged={changed} onError={setError} />
           </section>
           <section className={`${card('running')} lg:col-span-4`} aria-labelledby="h-running">

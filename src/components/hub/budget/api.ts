@@ -11,6 +11,8 @@ export interface BudgetData {
   sync: SyncStatus | null;
   remindersOn: boolean;
   stripeConnected: boolean;
+  /** True once payments can be linked to a person by email (the payer_email column exists). */
+  canLink?: boolean;
 }
 
 function signedOut(status: number) {

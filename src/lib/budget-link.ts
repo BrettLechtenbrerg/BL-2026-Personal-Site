@@ -31,6 +31,15 @@ export function linkCheck(ttlMs = 60_000, now: () => number = Date.now) {
   };
 }
 
+/** The first of these that is a real address (Stripe: card details, then the customer, then the receipt address). */
+export function firstPayerEmail(...candidates: unknown[]): string | null {
+  for (const c of candidates) {
+    const e = cleanPayerEmail(c);
+    if (e) return e;
+  }
+  return null;
+}
+
 /** A typed email address, tidied; null when it is empty or not an address. */
 export function cleanPayerEmail(raw: unknown): string | null {
   if (typeof raw !== 'string') return null;

@@ -8,11 +8,13 @@
 //   add_entry     { source check|transfer|cash|other, paid_on, line_key,
 //                   amount_cents? , hours? (hourly: amount = hours × $500 when
 //                   no amount), quantity?, item?, payer?, reference?, note?,
-//                   received? }
+//                   received?, payer_email? (their email; links the payment
+//                   to the Client Journey) }
 //   set_line      { id, line_key|null }                     any entry (Stripe too)
 //   set_item      { id, item }
 //   set_received  { id, received }                          checks / transfers
 //   void          { id, reason? }                           hand-entered only; never deleted
+//   set_payer_email { id, email|'' }                        link a payment to a person (Client Journey)
 //   save_month    { month, note?, goals[{ key, est_count, unit_price_cents }] }
 //   set_reminders { on }
 // Brett is the only user, so "who did it" is always Brett.
@@ -25,7 +27,8 @@ import {
   BUDGET_START, HOURLY_KEY, HOURLY_RATE_CENTS, LINE_BY_KEY, NEEDS_RECEIPT, OWNER, addMonths, denverDate, hoursFor, isDate,
   isMonth, monthOf, parseHours, type Source,
 } from '@/lib/budget';
-import { ENTRY_COLS, MissingTablesError, T, loadMonth } from '@/lib/budget-db';
+import { ENTRY_COLS, MissingTablesError, T, entryCols, loadMonth, payerEmailReady } from '@/lib/budget-db';
+import { cleanPayerEmail } from '@/lib/budget-link';
 import { STRIPE_READ_ENV, stripeReadClient, syncStripe, type SyncResult } from '@/lib/budget-stripe';
 
 export const dynamic = 'force-dynamic';
@@ -43,6 +46,14 @@ function text(v: unknown, max: number): string | null {
 const int = (v: unknown, min: number, max: number) =>
   typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max ? v : null;
 const lineKey = (v: unknown) => (typeof v === 'string' && LINE_BY_KEY[v] ? v : null);
+
+/** '' / nothing → null (not linked); a real address → lower-case; anything else → undefined (refused). */
+function payerEmail(v: unknown): string | null | undefined {
+  if (v === undefined || v === null || (typeof v === 'string' && !v.trim())) return null;
+  return cleanPayerEmail(v) ?? undefined;
+}
+// payer_email arrives with the client-system SQL paste; until then linking says so plainly and nothing else changes.
+const NO_LINKING = 'Linking a payment to a person is not set up yet (the database step has not been run).';
 
 function failure(e: unknown) {
   if (e instanceof MissingTablesError) {
@@ -132,11 +143,15 @@ export async function POST(request: Request) {
         const quantity = body.quantity === undefined ? 1 : int(body.quantity, 1, 999);
         if (quantity === null) return bad('How many must be 1–999.');
         const received = !NEEDS_RECEIPT.includes(source) || body.received === true;
+        const email = payerEmail(body.payer_email);
+        if (email === undefined) return bad('That email does not look right.');
+        if (email && !(await payerEmailReady(db))) return bad(NO_LINKING, 503);
         const { data, error } = await db.from(T.entries).insert({
           paid_on: body.paid_on, source, amount_cents: amount, quantity, hours, line_key: key, line_set_by: OWNER,
           item: text(body.item, 200), payer: text(body.payer, 120), reference: text(body.reference, 60),
           note: text(body.note, 300), received_at: received ? now : null, entered_by: OWNER,
-        }).select(ENTRY_COLS).single();
+          ...(email ? { payer_email: email } : {}),
+        }).select(entryCols(Boolean(email))).single();
         if (error) throw new Error(error.message);
         return NextResponse.json({ entry: data });
       }
@@ -182,6 +197,18 @@ export async function POST(request: Request) {
           .eq('id', body.id).in('source', HAND_SOURCES).is('voided_at', null).select(ENTRY_COLS);
         if (error) throw new Error(error.message);
         if (!data?.length) return bad('Only hand-entered payments can be voided (Stripe payments are refunded in Stripe).', 409);
+        return NextResponse.json({ entry: data[0] });
+      }
+
+      case 'set_payer_email': {
+        if (!validId) return bad('Unknown entry.');
+        const email = payerEmail(body.email);
+        if (email === undefined) return bad('That email does not look right.');
+        if (!(await payerEmailReady(db))) return bad(NO_LINKING, 503);
+        const { data, error } = await db.from(T.entries).update({ payer_email: email, updated_at: now })
+          .eq('id', body.id).is('voided_at', null).select(entryCols(true));
+        if (error) throw new Error(error.message);
+        if (!data?.length) return bad('That entry was not found (or was voided).', 404);
         return NextResponse.json({ entry: data[0] });
       }
 

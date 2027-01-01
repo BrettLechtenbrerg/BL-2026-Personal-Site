@@ -5,7 +5,7 @@
 //==============================================================================
 
 import { useState } from 'react';
-import { Ban, Banknote, CheckCircle2, CreditCard, FileCheck, Landmark, Loader2, Plus, Wallet } from 'lucide-react';
+import { Ban, Banknote, CheckCircle2, CreditCard, FileCheck, Landmark, Link2, Loader2, Plus, Wallet } from 'lucide-react';
 import {
   BUDGET_START, HOURLY_KEY, HOURLY_RATE_CENTS, LINE_BY_KEY, NEEDS_RECEIPT, NOT_COUNTED_KEY, SOURCE_LABEL, entryHours, money,
   parseDollars, parseHours, type EntryRow, type Source,
@@ -17,12 +17,13 @@ export const SOURCE_ICON = { stripe: CreditCard, check: FileCheck, transfer: Lan
 const HAND: Exclude<Source, 'stripe'>[] = ['check', 'transfer', 'cash', 'other'];
 const SHORT: Record<Source, string> = { stripe: 'Stripe', check: 'Check', transfer: 'Bank transfer', cash: 'Cash', other: 'Other' };
 
-export default function EntriesPanel({ defaultDay, today, entries, onChanged, onError }: {
-  defaultDay: string; today: string; entries: EntryRow[];
+// canLink: the payer_email column exists, so "Their email" and "Link to person" are shown.
+export default function EntriesPanel({ defaultDay, today, entries, canLink = false, onChanged, onError }: {
+  defaultDay: string; today: string; entries: EntryRow[]; canLink?: boolean;
   onChanged: (msg?: string) => void; onError: (msg: string) => void;
 }) {
   const [busy, setBusy] = useState<string | null>(null);
-  const empty = { amount: '', hours: '', quantity: '1', item: '', payer: '', reference: '', note: '' };
+  const empty = { amount: '', hours: '', quantity: '1', item: '', payer: '', payerEmail: '', reference: '', note: '' };
   const [form, setForm] = useState({ source: 'check' as Exclude<Source, 'stripe'>, line: null as string | null, paid_on: '', received: false, ...empty });
   const paidOn = form.paid_on || (defaultDay <= today ? defaultDay : today);
   const hourly = form.line === HOURLY_KEY;
@@ -48,6 +49,7 @@ export default function EntriesPanel({ defaultDay, today, entries, onChanged, on
       action: 'add_entry', source: form.source, paid_on: paidOn, amount_cents: cents, line_key: form.line,
       hours: hourly && form.hours.trim() ? form.hours.trim() : undefined,
       quantity: Number.isInteger(qty) && qty > 0 ? qty : 1, item: form.item, payer: form.payer,
+      ...(canLink && form.payerEmail.trim() ? { payer_email: form.payerEmail } : {}),
       reference: form.reference, note: form.note, received: form.received,
     }, `${SHORT[form.source]} ${money(cents, true)} saved.`);
     setForm((f) => ({ ...f, ...empty }));
@@ -93,13 +95,18 @@ export default function EntriesPanel({ defaultDay, today, entries, onChanged, on
           <label className="text-xs text-gray-600">Client / company
             <input value={form.payer} onChange={(e) => setForm({ ...form, payer: e.target.value })} maxLength={120} className={input} />
           </label>
+          {canLink && (
+            <label className="text-xs text-gray-600">Their email (optional, links it to the Client Journey)
+              <input type="email" value={form.payerEmail} onChange={(e) => setForm({ ...form, payerEmail: e.target.value })} maxLength={200} placeholder="name@company.com" className={input} />
+            </label>
+          )}
           <label className="text-xs text-gray-600">{refLabel} (optional)
             <input value={form.reference} onChange={(e) => setForm({ ...form, reference: e.target.value })} maxLength={60} className={input} />
           </label>
           <label className="text-xs text-gray-600">What for (optional)
             <input value={form.item} onChange={(e) => setForm({ ...form, item: e.target.value })} placeholder="e.g. November retainer" maxLength={200} className={input} />
           </label>
-          <label className="text-xs text-gray-600 col-span-2 lg:col-span-3">Note (optional)
+          <label className={`text-xs text-gray-600 col-span-2 ${canLink ? '' : 'lg:col-span-3'}`}>Note (optional)
             <input value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} maxLength={300} className={input} />
           </label>
           <div className="flex items-end col-span-2 lg:col-span-1">
@@ -156,6 +163,17 @@ export default function EntriesPanel({ defaultDay, today, entries, onChanged, on
                     </td>
                     <td className="py-2 pr-3 text-gray-700">
                       {e.payer && <div>{e.payer}</div>}
+                      {canLink && e.payer_email && <div className="text-xs text-gray-500 break-all">{e.payer_email}</div>}
+                      {canLink && !e.voided_at && e.amount_cents > 0 && (
+                        <button disabled={busy === e.id} title="Link this payment to a person in the Client Journey"
+                          onClick={() => {
+                            const v = window.prompt(`Whose payment is ${money(e.amount_cents, true)}? Their email links it to the Client Journey.\n\nLeave empty to unlink.`, e.payer_email ?? '');
+                            if (v !== null) run(e.id, { action: 'set_payer_email', id: e.id, email: v }, v.trim() ? 'Linked to the person.' : 'Unlinked.');
+                          }}
+                          className="mt-0.5 inline-flex items-center gap-1 text-xs text-[#9B1B30] hover:underline min-h-[28px]">
+                          <Link2 size={12} /> {e.payer_email ? 'Change person' : 'Link to person'}
+                        </button>
+                      )}
                       {e.item && <div className="text-gray-500">{e.item}</div>}
                       {e.note && <div className="text-xs text-gray-500">{e.note}</div>}
                     </td>

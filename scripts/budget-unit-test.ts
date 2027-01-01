@@ -5,6 +5,7 @@ import {
   matchLine, hoursFor, entryHours, summarizeMonth, parseDollars, parseHours, addMonths, splitDescription, runningTotals,
   daysInMonth, paceStatus, type EntryRow,
 } from '../src/lib/budget.ts';
+import { cleanPayerEmail, firstPayerEmail, isMissingPayerEmail, linkCheck } from '../src/lib/budget-link.ts';
 
 test('the planned words find the right line', () => {
   const cases: [string, string | null][] = [
@@ -143,4 +144,63 @@ test('dollars, months, days, pace colours', () => {
   assert.equal(paceStatus(100, 100), 'good');
   assert.equal(paceStatus(90, 100), 'warn');
   assert.equal(paceStatus(50, 100), 'bad');
+});
+
+//------------------------------------------------------------------------------
+// payer_email: the column arrives later, so the budget must work without it
+//------------------------------------------------------------------------------
+const MISSING_ON_READ = 'column bl_budget_entries.payer_email does not exist';
+const MISSING_ON_WRITE = "Could not find the 'payer_email' column of 'bl_budget_entries' in the schema cache";
+
+test('payer_email: the "column is not there" errors are recognised, other errors are not', () => {
+  assert.equal(isMissingPayerEmail(MISSING_ON_READ), true);
+  assert.equal(isMissingPayerEmail(MISSING_ON_WRITE), true);
+  assert.equal(isMissingPayerEmail('relation "public.bl_budget_entries" does not exist'), false);
+  assert.equal(isMissingPayerEmail("Could not find the table 'public.bl_budget_entries' in the schema cache"), false);
+  assert.equal(isMissingPayerEmail('duplicate key value violates unique constraint'), false);
+});
+
+test('payer_email: a missing column means "no" for a minute, without asking again', async () => {
+  let clock = 1_000_000;
+  let asked = 0;
+  const ready = linkCheck(60_000, () => clock);
+  const missing = async () => { asked++; return { error: { message: MISSING_ON_READ } }; };
+  assert.equal(await ready(missing), false);
+  assert.equal(await ready(missing), false);
+  assert.equal(asked, 1, 'the second answer came from memory');
+  clock += 60_001;
+  assert.equal(await ready(missing), false);
+  assert.equal(asked, 2, 'asked again after a minute');
+});
+
+test('payer_email: once the column is there it is picked up and remembered for good', async () => {
+  let clock = 0;
+  let asked = 0;
+  let pasted = false;
+  const ready = linkCheck(60_000, () => clock);
+  const probe = async () => { asked++; return { error: pasted ? null : { message: MISSING_ON_READ } }; };
+  assert.equal(await ready(probe), false);
+  pasted = true;
+  assert.equal(await ready(probe), false, 'still "no" inside the minute');
+  clock += 60_001;
+  assert.equal(await ready(probe), true);
+  assert.equal(await ready(probe), true);
+  assert.equal(asked, 2, 'a "yes" is never asked again');
+});
+
+test('payer_email: any other database error is "no" for this call only', async () => {
+  let asked = 0;
+  const ready = linkCheck(60_000, () => 0);
+  assert.equal(await ready(async () => { asked++; return { error: { message: 'connection reset' } }; }), false);
+  assert.equal(await ready(async () => { asked++; return { error: null }; }), true);
+  assert.equal(asked, 2);
+});
+
+test('payer_email: addresses are tidied; junk is refused; Stripe gives the first real one', () => {
+  assert.equal(cleanPayerEmail('  Ana@Example.COM '), 'ana@example.com');
+  for (const junk of ['', 'ana', 'ana@', 'ana@example', 'a b@example.com', null, undefined, 42, `${'x'.repeat(200)}@example.com`]) {
+    assert.equal(cleanPayerEmail(junk), null, String(junk));
+  }
+  assert.equal(firstPayerEmail(null, '', 'not an address', 'Pay@Client.com', 'later@client.com'), 'pay@client.com');
+  assert.equal(firstPayerEmail(undefined, null), null);
 });

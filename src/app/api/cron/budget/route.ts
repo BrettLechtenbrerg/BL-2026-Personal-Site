@@ -13,7 +13,7 @@ import { NextResponse } from 'next/server';
 import { timingSafeStringEqual } from '@/lib/hub-session';
 import { getServiceSupabase } from '@/lib/supabase-admin';
 import { denverDate, monthOf } from '@/lib/budget';
-import { monthSummary } from '@/lib/budget-db';
+import { T, monthSummary, payerEmailReady } from '@/lib/budget-db';
 import { stripeReadClient, syncStripe } from '@/lib/budget-stripe';
 import { runReminder } from '@/lib/budget-email';
 
@@ -29,8 +29,17 @@ export async function GET(request: Request) {
   const out: Record<string, unknown> = {};
   const client = stripeReadClient();
   if (client) {
-    const r = await syncStripe(db, client);
-    out.stripe = { ok: r.ok, fetched: r.fetched, inserted: r.inserted, error: r.error, warnings: r.warnings };
+    // Once, after the payer_email column arrives: look back to the first budget day so older payments get their email.
+    let fromStart = false;
+    if (await payerEmailReady(db)) {
+      const { data: filled } = await db.from(T.settings).select('value').eq('key', 'payer_emails_filled').maybeSingle();
+      fromStart = filled?.value !== true;
+    }
+    const r = await syncStripe(db, client, new Date(), { fromStart });
+    if (fromStart && r.ok) {
+      await db.from(T.settings).upsert({ key: 'payer_emails_filled', value: true, updated_at: new Date().toISOString() }, { onConflict: 'key' });
+    }
+    out.stripe = { ok: r.ok, fetched: r.fetched, inserted: r.inserted, error: r.error, warnings: r.warnings, ...(fromStart ? { fromStart } : {}) };
   } else {
     out.stripe = 'not connected';
   }

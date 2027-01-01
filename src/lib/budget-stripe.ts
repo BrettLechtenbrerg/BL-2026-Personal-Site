@@ -8,12 +8,16 @@
 // most every few minutes) and once a day from the cron. Idempotent: stripe_id
 // is UNIQUE and inserts skip rows already there, so a line Brett picked is
 // never overwritten. Ported from PMMA's lib/budget-stripe.ts + invoice lines.
+// Payer emails (1 Jan 2027, for the Client Journey) are saved only once the
+// payer_email column exists, and only ever fill an empty one: an email Brett
+// linked by hand on the Budget page stays.
 //==============================================================================
 
 import Stripe from 'stripe';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { BUDGET_START, HOURLY_KEY, denverDate, hoursFor, matchLine } from './budget';
-import { T } from './budget-db';
+import { T, payerEmailReady } from './budget-db';
+import { firstPayerEmail } from './budget-link';
 
 export const STRIPE_READ_ENV = 'BL_STRIPE_READ_KEY';
 const LOOKBACK_MS = 3 * 86400000;
@@ -30,7 +34,7 @@ export function stripeReadClient(): Stripe | null {
 type Row = {
   paid_on: string; source: 'stripe'; amount_cents: number; quantity: number; hours: number | null;
   line_key: string | null; line_set_by: string | null; item: string | null;
-  payer: string | null; stripe_id: string; stripe_charge_id: string;
+  payer: string | null; payer_email?: string | null; stripe_id: string; stripe_charge_id: string;
   stripe_description: string | null; stripe_created_at: string; entered_by: string;
 };
 
@@ -99,7 +103,8 @@ async function productNames(client: Stripe, charges: Stripe.Charge[], gte: numbe
   return products;
 }
 
-export async function syncStripe(db: SupabaseClient, client: Stripe, now = new Date()): Promise<SyncResult> {
+// fromStart: look back to the first budget day (used once, to give payments filed before the payer_email column their email).
+export async function syncStripe(db: SupabaseClient, client: Stripe, now = new Date(), opts: { fromStart?: boolean } = {}): Promise<SyncResult> {
   const warnings: string[] = [];
   const at = now.toISOString();
   try {
@@ -107,7 +112,8 @@ export async function syncStripe(db: SupabaseClient, client: Stripe, now = new D
       .eq('source', 'stripe').order('stripe_created_at', { ascending: false }).limit(1);
     if (lastErr) throw new Error(lastErr.message);
     const lastMs = last?.[0]?.stripe_created_at ? Date.parse(last[0].stripe_created_at) - LOOKBACK_MS : START_MS;
-    const gte = Math.floor(Math.max(START_MS, lastMs) / 1000);
+    const gte = Math.floor((opts.fromStart ? START_MS : Math.max(START_MS, lastMs)) / 1000);
+    const linked = await payerEmailReady(db);
 
     const charges = (await listCharges(client, gte, warnings)).filter(
       (c) => c.status === 'succeeded' && c.paid && c.currency === 'usd'
@@ -124,13 +130,16 @@ export async function syncStripe(db: SupabaseClient, client: Stripe, now = new D
         item = p.names;
         quantity = Math.min(999, p.qty);
       }
-      const customer = typeof c.customer === 'object' && c.customer && !('deleted' in c.customer && c.customer.deleted)
-        ? (c.customer as Stripe.Customer).name : null;
+      const who = typeof c.customer === 'object' && c.customer && !('deleted' in c.customer && c.customer.deleted)
+        ? (c.customer as Stripe.Customer) : null;
+      const customer = who?.name ?? null;
       return {
         paid_on: denverDate(new Date(c.created * 1000)), source: 'stripe', amount_cents: c.amount, quantity,
         hours: key === HOURLY_KEY ? hoursFor(c.amount) : null,
         line_key: key, line_set_by: key ? 'auto' : null, item: cut(item, 200),
-        payer: cut(c.billing_details?.name || customer || null, 120), stripe_id: c.id, stripe_charge_id: c.id,
+        payer: cut(c.billing_details?.name || customer || null, 120),
+        ...(linked ? { payer_email: firstPayerEmail(c.billing_details?.email, who?.email, c.receipt_email) } : {}),
+        stripe_id: c.id, stripe_charge_id: c.id,
         stripe_description: cut(description ?? p?.names, 500), stripe_created_at: new Date(c.created * 1000).toISOString(),
         entered_by: 'Stripe',
       };
@@ -147,9 +156,10 @@ export async function syncStripe(db: SupabaseClient, client: Stripe, now = new D
     }
     if (refunds.length) {
       const chargeIds = refunds.map((r) => (typeof r.charge === 'string' ? r.charge : r.charge?.id)).filter(Boolean) as string[];
-      const { data: originals, error: oErr } = await db.from(T.entries).select('stripe_id, line_key, payer').in('stripe_id', chargeIds);
+      const { data: originals, error: oErr } = await db.from(T.entries).select(linked ? 'stripe_id, line_key, payer, payer_email' : 'stripe_id, line_key, payer').in('stripe_id', chargeIds);
       if (oErr) throw new Error(oErr.message);
-      const orig = new Map((originals ?? []).map((o) => [o.stripe_id, o]));
+      type Original = { stripe_id: string; line_key: string | null; payer: string | null; payer_email?: string | null };
+      const orig = new Map(((originals ?? []) as unknown as Original[]).map((o) => [o.stripe_id, o]));
       for (const r of refunds) {
         const chargeId = (typeof r.charge === 'string' ? r.charge : r.charge?.id) ?? '';
         const o = orig.get(chargeId) ?? rows.find((x) => x.stripe_id === chargeId);
@@ -158,7 +168,8 @@ export async function syncStripe(db: SupabaseClient, client: Stripe, now = new D
           paid_on: denverDate(new Date(r.created * 1000)), source: 'stripe', amount_cents: -r.amount, quantity: 1,
           hours: key === HOURLY_KEY ? hoursFor(r.amount) : null,
           line_key: key, line_set_by: key ? 'auto' : null,
-          item: 'Refund', payer: o?.payer ?? null, stripe_id: r.id, stripe_charge_id: chargeId,
+          item: 'Refund', payer: o?.payer ?? null, ...(linked ? { payer_email: o?.payer_email ?? null } : {}),
+          stripe_id: r.id, stripe_charge_id: chargeId,
           stripe_description: cut(r.reason ? `Refund (${r.reason})` : 'Refund', 500),
           stripe_created_at: new Date(r.created * 1000).toISOString(), entered_by: 'Stripe',
         });
@@ -172,6 +183,13 @@ export async function syncStripe(db: SupabaseClient, client: Stripe, now = new D
         .select('id');
       if (error) throw new Error(error.message);
       inserted += data?.length ?? 0;
+    }
+    // Payments already filed without an email: fill it in, only where it is still empty.
+    for (const r of linked ? rows : []) {
+      if (!r.payer_email) continue;
+      const { error } = await db.from(T.entries).update({ payer_email: r.payer_email })
+        .eq('stripe_id', r.stripe_id).is('payer_email', null);
+      if (error) throw new Error(error.message);
     }
     const result: SyncResult = { ok: true, fetched: charges.length + refunds.length, inserted, warnings, at };
     await saveSyncStatus(db, result);
