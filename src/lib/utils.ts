@@ -27,7 +27,8 @@ export const easings = {
 
 // External links
 export const links = {
-  booking: "https://api.leadconnectorhq.com/widget/booking/SIk1yXBC2uMftMiRrBe9",
+  // Google Calendar booking page "Talk With Brett" on brett@brettlechtenberg.com (was GoHighLevel until 1 Jan 2027).
+  booking: "https://calendar.app.google/z7Zr68hMH8KqZpwB9",
   email: "mailto:Brett@BrettLechtenberg.com",
   launchPortal: "https://launch.brettlechtenberg.com",
   martialArts: "https://personalmasterymartialarts.com",
