@@ -40,6 +40,27 @@ export interface PaymentIn {
 }
 /** Someone with access to at least one paid Academy course. `since` = their first such access. */
 export interface AcademyIn { email: string; name: string; since: string; courses: number }
+export interface AccessIn { user_id: string; course_id: string; source: string; created_at: string }
+export interface MemberIn { id: string; name: string | null; email: string | null; role?: string | null }
+
+/**
+ * Academy access rows → one line per member who holds a paid course. Site admins (Brett's own
+ * logins) are left out, and so is access to a course that is free to every member.
+ */
+export function academyMembers(access: AccessIn[], users: MemberIn[], paidCourseIds: string[]): AcademyIn[] {
+  const paid = new Set(paidCourseIds);
+  const byId = new Map(users.map((u) => [u.id, u]));
+  const out = new Map<string, AcademyIn>();
+  for (const a of access) {
+    const u = byId.get(a.user_id);
+    const email = u?.email?.trim().toLowerCase();
+    if (!u || !email || u.role === 'admin' || a.source === 'free' || !paid.has(a.course_id)) continue;
+    const cur = out.get(email);
+    if (!cur) out.set(email, { email, name: u.name?.trim() || email.split('@')[0], since: a.created_at, courses: 1 });
+    else { cur.courses += 1; if (a.created_at < cur.since) cur.since = a.created_at; }
+  }
+  return [...out.values()];
+}
 export interface UpgradeIn {
   id: string;
   email: string;

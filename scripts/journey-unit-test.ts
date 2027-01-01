@@ -1,7 +1,7 @@
 // Unit tests for src/lib/journey.ts:  node --test --experimental-strip-types scripts/journey-unit-test.ts
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { JOURNEY_STEPS, allJourneys, isCountedPayment, overview, personJourney, type AcademyIn, type PaymentIn, type UpgradeIn } from '../src/lib/journey.ts';
+import { JOURNEY_STEPS, academyMembers, allJourneys, isCountedPayment, overview, personJourney, type AcademyIn, type PaymentIn, type UpgradeIn } from '../src/lib/journey.ts';
 import { LATE_START_NOTE, type FollowupRow } from '../src/lib/followups.ts';
 
 const T = '2027-01-20';
@@ -166,4 +166,28 @@ test('everyone + overview: one person per email, rates over the cohort', () => {
   assert.deepEqual(o.bySource.map((s) => s.source).sort(), ['Free eBook', 'Rockstar Team quiz']);
   // a cancelled invitation scores nothing
   assert.equal(people.find((p) => p.email === 'ana@example.com')!.steps[5].earned, 0);
+});
+
+test('Academy members: one line per person with a paid course; admins and free access left out', () => {
+  const users = [
+    { id: 'u1', name: 'Ana Ruiz', email: 'Ana@Example.com ', role: 'member' },
+    { id: 'u2', name: 'Brett', email: 'brett@site.test', role: 'admin' },
+    { id: 'u3', name: '', email: 'cy@example.com', role: 'member' },
+    { id: 'u4', name: 'No Email', email: null, role: 'member' },
+  ];
+  const access = [
+    { user_id: 'u1', course_id: 'framework', source: 'stripe', created_at: '2026-11-20T10:00:00Z' },
+    { user_id: 'u1', course_id: 'business-tools', source: 'legacy', created_at: '2026-09-07T10:00:00Z' },
+    { user_id: 'u1', course_id: 'free-intro', source: 'stripe', created_at: '2026-01-01T10:00:00Z' },
+    { user_id: 'u2', course_id: 'framework', source: 'admin', created_at: '2026-09-01T10:00:00Z' },
+    { user_id: 'u3', course_id: 'framework', source: 'free', created_at: '2026-10-01T10:00:00Z' },
+    { user_id: 'u3', course_id: 'business-tools', source: 'admin', created_at: '2026-12-01T10:00:00Z' },
+    { user_id: 'u4', course_id: 'framework', source: 'stripe', created_at: '2026-12-01T10:00:00Z' },
+    { user_id: 'gone', course_id: 'framework', source: 'stripe', created_at: '2026-12-01T10:00:00Z' },
+  ];
+  const got = academyMembers(access, users, ['framework', 'business-tools']);
+  assert.deepEqual(got, [
+    { email: 'ana@example.com', name: 'Ana Ruiz', since: '2026-09-07T10:00:00Z', courses: 2 },
+    { email: 'cy@example.com', name: 'cy', since: '2026-12-01T10:00:00Z', courses: 1 },
+  ]);
 });

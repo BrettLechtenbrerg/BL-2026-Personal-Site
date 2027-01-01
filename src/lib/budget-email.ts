@@ -40,10 +40,11 @@ export function buildReminder(targetMonth: string, day: 19 | 20, current: MonthS
   return { subject, text, html, url };
 }
 
-export async function sendBudgetEmail(msg: { subject: string; text: string; html: string }): Promise<{ ok: boolean; error?: string }> {
+// `toList`: the client-system reports name their own reader (src/lib/bl-reports-live.ts); the budget reminder leaves it out.
+export async function sendBudgetEmail(msg: { subject: string; text: string; html: string }, toList?: string[]): Promise<{ ok: boolean; error?: string }> {
   const key = process.env.RESEND_API_KEY;
   if (!key) return { ok: false, error: 'RESEND_API_KEY not set' };
-  const to = (process.env.BUDGET_REMINDER_TO || DEFAULT_REMINDER_TO).split(',').map((s) => s.trim()).filter(Boolean);
+  const to = toList?.length ? toList : (process.env.BUDGET_REMINDER_TO || DEFAULT_REMINDER_TO).split(',').map((s) => s.trim()).filter(Boolean);
   try {
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',

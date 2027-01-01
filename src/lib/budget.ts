@@ -203,6 +203,8 @@ export interface EntryRow {
   voided_at: string | null;
   voided_by: string | null;
   void_reason: string | null;
+  /** Who paid, by email (links the payment to a person). Absent until the payer_email column exists. */
+  payer_email?: string | null;
 }
 
 export interface LineSummary {
