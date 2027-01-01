@@ -7,8 +7,9 @@ import { readFileSync } from 'node:fs';
 import {
   validateLead, recordLead, captureLead, cardName, noteMarkdown, newLeadNotice, isTestEmail, idempotencyKey,
   ebookEmail, quizEmail, bookBrettEmail, applyEmail, QUIZ_URL, SPEAKING_URL,
-  type Lead, type LeadDeps, type OutgoingEmail,
+  type FollowupLead, type FollowupResult, type Lead, type LeadDeps, type OutgoingEmail,
 } from '../src/lib/lead.ts';
+import { scheduleLead } from '../src/lib/followups-store.ts';
 import { BOOK_URL, BOOK_TITLE, BOTH_ALLOWED, BRETT_EMAIL, CONSENT_LINE, LEAD_FORMS, type LeadForm, type LeadFormId } from '../src/content/lead-forms.ts';
 import { spamReasonIn } from '../src/lib/spam-signals.ts';
 
@@ -65,11 +66,12 @@ function standInCrm(seed: { people?: Row[] } = {}) {
 }
 
 // The world around captureLead: stand-in CRM, a GoHighLevel webhook recorder, an outbox and a consent book.
-function world(opts: { forms?: Partial<Record<LeadFormId, Partial<LeadForm>>>; ghlStatus?: number; consent?: 'granted' | 'kept-unsubscribed' | 'throws'; mailFails?: string[]; people?: Row[] } = {}) {
+function world(opts: { forms?: Partial<Record<LeadFormId, Partial<LeadForm>>>; ghlStatus?: number; consent?: 'granted' | 'kept-unsubscribed' | 'throws'; mailFails?: string[]; people?: Row[]; followups?: FollowupResult | 'throws' } = {}) {
   const crm = standInCrm({ people: opts.people });
   const ghl: { url: string; body: Row }[] = [];
   const outbox: OutgoingEmail[] = [];
   const consents: { contactId: string; source: string }[] = [];
+  const scheduled: FollowupLead[] = [];
   const forms = Object.fromEntries(
     (Object.keys(LEAD_FORMS) as LeadFormId[]).map((id) => [id, { ...LEAD_FORMS[id], emailOn: false, ghlCopy: true, ...(opts.forms?.[id] ?? {}) }]),
   ) as Record<LeadFormId, LeadForm>;
@@ -102,8 +104,18 @@ function world(opts: { forms?: Partial<Record<LeadFormId, Partial<LeadForm>>>; g
       consents.push({ contactId, source });
       return opts.consent ?? 'granted';
     },
+    // Only worlds that ask for a Follow-Up List get one, as on the site before this was added.
+    ...(opts.followups
+      ? {
+          scheduleFollowups: async (l: FollowupLead) => {
+            scheduled.push(l);
+            if (opts.followups === 'throws') throw new Error('database unreachable');
+            return opts.followups as FollowupResult;
+          },
+        }
+      : {}),
   };
-  return { crm, ghl, outbox, consents, deps, forms };
+  return { crm, ghl, outbox, consents, scheduled, deps, forms };
 }
 
 const lead = (formId: string, body: Row, opts?: { consentShown?: boolean }): Lead => {
@@ -513,4 +525,123 @@ test('the live switches after Brett\'s yes on 1 Jan 2027', () => {
     'book-brett': [true, false],
     workbook: [false, false],
   });
+});
+
+//------------------------------------------------------------------------------
+// Follow-Up List at intake (Edge cutover Part B, Stage 3)
+//------------------------------------------------------------------------------
+const ADDED: FollowupResult = { ok: true, added: 2 };
+const TEST_EBOOK = { ...EBOOK, email: 'brett+edgetest-fu1@brettlechtenberg.com' };
+
+test('Follow-Up List: every form hands over who they are, the form, and what they sent', async () => {
+  const want = {
+    ebook: { email: 'maria@example.com', firstName: 'Maria', lastName: 'DeLaCruz', business: '', personId: 'p1', formId: 'ebook', detail: null },
+    'team-quiz': { email: 'pat@kim.org', firstName: 'Pat', lastName: 'Kim', business: '', personId: 'p1', formId: 'team-quiz', detail: 'Quiz: Gap #5: The Vision Gap' },
+    'book-brett': { email: 'dana@acme.com', firstName: 'Dana', lastName: 'Reyes', business: 'Acme Corp', personId: 'p1', formId: 'book-brett', detail: null },
+    'masters-edge-apply': { email: 'sam@lee.co', firstName: 'Sam', lastName: 'Lee', business: 'Lee & Co', personId: 'p1', formId: 'masters-edge-apply', detail: null },
+    workbook: { email: 'lou@park.io', firstName: 'Lou', lastName: 'Park', business: '', personId: 'p1', formId: 'workbook', event: 'started', detail: 'Workbook: started' },
+  };
+  for (const [formId, body] of [['ebook', EBOOK], ['team-quiz', QUIZ], ['book-brett', SPEAK], ['masters-edge-apply', APPLY], ['workbook', WORKBOOK]] as const) {
+    const w = world({ followups: ADDED });
+    const r = await captureLead(lead(formId, body), w.deps);
+    assert.equal(r.ok, true, formId);
+    assert.equal(r.followups, 'added', formId);
+    assert.deepEqual(w.scheduled, [want[formId]], formId);
+    const notice = w.outbox.at(-1)!;
+    assert.equal(notice.kind, 'notice');
+    assert.match(notice.text, /\nGoHighLevel copy: sent\nFollow-Up List: added\n\nReply to this email/, formId);
+    assert.ok(!notice.subject.startsWith('Action needed'), formId);
+  }
+  const done = world({ followups: { ok: true, added: 1 } });
+  await captureLead(lead('workbook', { ...WORKBOOK, event: 'completed' }), done.deps);
+  assert.deepEqual([done.scheduled[0].event, done.scheduled[0].detail], ['completed', 'Workbook: completed']);
+});
+
+test('Follow-Up List: someone who already has every step is not added twice, and the notice says so', async () => {
+  const w = world({ followups: { ok: true, added: 0 } });
+  const r = await captureLead(lead('ebook', EBOOK), w.deps);
+  assert.equal(r.followups, 'already');
+  assert.match(w.outbox.at(-1)!.text, /\nFollow-Up List: already on it \(no new steps for this form\)\n/);
+});
+
+test('Follow-Up List: Brett\'s test addresses are never added, and their notice has no line for it', async () => {
+  const w = world({ followups: ADDED });
+  const r = await captureLead(lead('ebook', TEST_EBOOK), w.deps);
+  assert.equal(r.ok, true);
+  assert.equal(r.followups, 'skipped-test');
+  assert.deepEqual(w.scheduled, []);
+  assert.match(w.outbox.at(-1)!.subject, /^\[TEST\] New lead: /);
+  assert.ok(!w.outbox.at(-1)!.text.includes('Follow-Up List'));
+});
+
+test('Follow-Up List: a failure never blocks or fails the lead; Brett is told', async () => {
+  for (const followups of [{ ok: false, added: 0, error: 'Supabase POST bl_followups 500' }, 'throws'] as const) {
+    const w = world({ forms: { ebook: { emailOn: true, ghlCopy: false } }, followups });
+    const r = await captureLead(lead('ebook', EBOOK), w.deps);
+    const reason = followups === 'throws' ? 'database unreachable' : 'Supabase POST bl_followups 500';
+    assert.equal(r.ok, true);
+    assert.equal(r.followups, 'failed');
+    assert.equal(r.followupsError, reason);
+    // Everything else still happened: the person is in the CRM, consent is saved, their email and the notice went.
+    assert.equal(r.crm.ok, true); assert.equal(r.consent, 'granted'); assert.equal(r.visitorEmail, 'sent'); assert.equal(r.noticeSent, true);
+    assert.deepEqual(w.outbox.map((m) => m.kind), ['ebook', 'notice']);
+    assert.ok(w.outbox[1].text.includes(`\nFollow-Up List: NOT added (${reason})\n`));
+  }
+});
+
+test('Follow-Up List: before the database step is run, the lead and the notice are exactly as they were', async () => {
+  const before = world();
+  const notSetUp = world({ followups: { ok: false, added: 0, error: 'not set up yet', notSetUp: true } });
+  const a = await captureLead(lead('book-brett', SPEAK), before.deps);
+  const b = await captureLead(lead('book-brett', SPEAK), notSetUp.deps);
+  assert.deepEqual([a.followups, b.followups], ['off', 'not-set-up']);
+  assert.equal(b.followupsError, undefined);
+  assert.equal(notSetUp.scheduled.length, 1);
+  assert.deepEqual(notSetUp.outbox.map((m) => [m.kind, m.to, m.subject, m.text]), before.outbox.map((m) => [m.kind, m.to, m.subject, m.text]));
+  assert.ok(!notSetUp.outbox.at(-1)!.text.includes('Follow-Up List'));
+  assert.deepEqual({ ...b, followups: 'off' }, a);
+});
+
+test('Follow-Up List: the CRM being down does not keep a lead off the list', async () => {
+  const w = world({ followups: ADDED });
+  w.crm.setDown(true);
+  const r = await captureLead(lead('book-brett', SPEAK), w.deps);
+  assert.equal(r.crm.ok, false);
+  assert.equal(r.followups, 'added');
+  assert.equal(w.scheduled[0].personId, null);
+  assert.equal(w.scheduled[0].email, 'dana@acme.com');
+  assert.match(w.outbox.at(-1)!.text, /Your CRM: NOT saved[\s\S]*Follow-Up List: added/);
+});
+
+test('Follow-Up List: wired to the real store, a speaking inquiry becomes its two touches in bl_followups', async () => {
+  const posts: { url: string; rows: Row[] }[] = [];
+  const db = (async (url: string, init?: RequestInit) => {
+    const rows = JSON.parse(String(init?.body)) as Row[];
+    posts.push({ url: String(url), rows });
+    return new Response(JSON.stringify(rows), { status: 201 });
+  }) as unknown as typeof fetch;
+  const w = world();
+  w.deps.scheduleFollowups = (l) => scheduleLead({ ...l, leadOn: '2027-01-04' }, { fetch: db, supabaseUrl: 'https://db.example', supabaseKey: 'service-key' });
+  const r = await captureLead(lead('book-brett', SPEAK), w.deps);
+  assert.equal(r.followups, 'added');
+  assert.equal(posts.length, 1);
+  assert.equal(posts[0].url, 'https://db.example/rest/v1/bl_followups?on_conflict=email,step_key');
+  assert.deepEqual(posts[0].rows.map((x) => [x.email, x.first_name, x.last_name, x.business, x.person_id, x.form_id, x.step_key, x.channel, x.lead_on, x.due_on]), [
+    ['dana@acme.com', 'Dana', 'Reyes', 'Acme Corp', 'p1', 'book-brett', 'speaking-day1-reply', 'personal', '2027-01-04', '2027-01-05'],
+    ['dana@acme.com', 'Dana', 'Reyes', 'Acme Corp', 'p1', 'book-brett', 'speaking-day7-checkin', 'personal', '2027-01-04', '2027-01-11'],
+  ]);
+  // The table is not there yet: the real store says so and the lead goes through untouched.
+  const missing = world();
+  missing.deps.scheduleFollowups = (l) => scheduleLead(l, {
+    fetch: (async () => new Response(JSON.stringify({ code: 'PGRST205' }), { status: 404 })) as unknown as typeof fetch, supabaseUrl: 'https://db.example', supabaseKey: 'service-key',
+  });
+  const m = await captureLead(lead('book-brett', SPEAK), missing.deps);
+  assert.deepEqual([m.ok, m.followups, m.noticeSent], [true, 'not-set-up', true]);
+});
+
+test('the intake stays loadable by node --test, and the site hands it the Follow-Up List', () => {
+  const read = (file: string) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
+  for (const file of ['src/lib/lead.ts', 'src/lib/followups.ts', 'src/lib/followups-store.ts', 'src/lib/followups-sweep.ts'])
+    assert.ok(!/from\s+['"]@\//.test(read(file)), `${file} must not import from '@/'`);
+  assert.match(read('src/lib/lead-route.ts'), /scheduleFollowups: \(l\) => scheduleLead\(l\)/);
 });

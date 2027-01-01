@@ -53,9 +53,31 @@ export interface OutgoingEmail {
 export type SendResult = { ok: true } | { ok: false; error: string };
 export type ConsentResult = "granted" | "kept-unsubscribed";
 
+/** What the Follow-Up List is told about a lead (scheduleLead in src/lib/followups-store.ts takes this shape). */
+export interface FollowupLead {
+  email: string;
+  firstName: string;
+  lastName: string;
+  business: string;
+  /** The Twenty person; null when the CRM did not save them. */
+  personId: string | null;
+  formId: LeadFormId;
+  event?: "started" | "completed";
+  detail: string | null;
+}
+export interface FollowupResult {
+  ok: boolean;
+  added: number;
+  error?: string;
+  /** The Follow-Up List's table is not in the database yet. */
+  notSetUp?: boolean;
+}
+
 export interface LeadDeps extends TwentyDeps {
   sendEmail?: (m: OutgoingEmail) => Promise<SendResult>;
   grantConsent?: (contactId: string, source: string) => Promise<ConsentResult>;
+  /** Puts the lead's personal touches on the Follow-Up List (/hub/follow-ups). Never blocks or fails the lead. */
+  scheduleFollowups?: (lead: FollowupLead) => Promise<FollowupResult>;
   /** Settings (Vercel env): the GoHighLevel webhook addresses live only here. */
   env?: Record<string, string | undefined>;
   /** The switches per form; tests pass their own. */
@@ -425,6 +447,8 @@ async function send(deps: LeadDeps, m: Omit<OutgoingEmail, "idempotencyKey">): P
 export type GhlStatus = "sent" | "failed" | "skipped-test" | "no-webhook" | "off";
 export type VisitorEmailStatus = "sent" | "failed" | "off" | "none";
 export type ConsentStatus = ConsentResult | "failed" | "not-shown" | "no-person";
+// "already": they had every step this form gives. "not-set-up": the table is not in the database yet. "off": no list handed in.
+export type FollowupStatus = "added" | "already" | "failed" | "not-set-up" | "skipped-test" | "off";
 
 export interface CaptureResult {
   /** The lead landed somewhere a person will see it (the CRM, GoHighLevel or Brett's inbox). */
@@ -435,6 +459,8 @@ export interface CaptureResult {
   ghl: GhlStatus;
   visitorEmail: VisitorEmailStatus;
   visitorEmailError?: string;
+  followups: FollowupStatus;
+  followupsError?: string;
   noticeSent: boolean;
 }
 
@@ -444,7 +470,20 @@ export const ghlEnvName = (lead: Lead, forms: Record<LeadFormId, LeadForm> = LEA
   return lead.event === "completed" && names.completed ? names.completed : names.default;
 };
 
-export function newLeadNotice(lead: Lead, r: Omit<CaptureResult, "ok" | "noticeSent">, forms: Record<LeadFormId, LeadForm> = LEAD_FORMS) {
+const followupLine = (r: { followups?: FollowupStatus; followupsError?: string }) =>
+  r.followups === "added"
+    ? ["Follow-Up List: added"]
+    : r.followups === "already"
+      ? ["Follow-Up List: already on it (no new steps for this form)"]
+      : r.followups === "failed"
+        ? [`Follow-Up List: NOT added (${r.followupsError ?? "unknown reason"})`]
+        : [];
+
+export function newLeadNotice(
+  lead: Lead,
+  r: Omit<CaptureResult, "ok" | "noticeSent" | "followups"> & { followups?: FollowupStatus },
+  forms: Record<LeadFormId, LeadForm> = LEAD_FORMS,
+) {
   const form = forms[lead.formId];
   const problems = [
     r.crm.ok ? "" : `Your CRM did NOT save it (${r.crm.error}). Add them by hand.`,
@@ -479,6 +518,7 @@ export function newLeadNotice(lead: Lead, r: Omit<CaptureResult, "ok" | "noticeS
     `GoHighLevel copy: ${
       { sent: "sent", failed: "FAILED", "skipped-test": "skipped (test address)", "no-webhook": "address missing in settings", off: "off" }[r.ghl]
     }`,
+    ...followupLine(r),
     "",
     "Reply to this email to write to them directly.",
   ].filter((l, i, a) => l !== "" || (i > 0 && a[i - 1] !== ""));
@@ -487,8 +527,8 @@ export function newLeadNotice(lead: Lead, r: Omit<CaptureResult, "ok" | "noticeS
   return { subject: `${flag}New lead: ${form.label}${lead.event ? ` (${lead.event})` : ""} · ${who}`, text: lines.join("\n") };
 }
 
-// One intake for every form: CRM and GoHighLevel's copy side by side, then consent, the visitor's email (when on)
-// and the notice to Brett. Nothing here throws.
+// One intake for every form: CRM and GoHighLevel's copy side by side, then consent, the Follow-Up List, the
+// visitor's email (when on) and the notice to Brett. Nothing here throws.
 export async function captureLead(lead: Lead, deps: LeadDeps = {}): Promise<CaptureResult> {
   const forms = formsOf(deps);
   const form = forms[lead.formId];
@@ -525,6 +565,30 @@ export async function captureLead(lead: Lead, deps: LeadDeps = {}): Promise<Capt
     }
   }
 
+  // Brett's test addresses never land on the Follow-Up List. The CRM being down does not stop a real lead getting there.
+  let followups: FollowupStatus = !deps.scheduleFollowups ? "off" : isTestEmail(lead.email) ? "skipped-test" : "failed";
+  let followupsError: string | undefined;
+  if (deps.scheduleFollowups && followups === "failed") {
+    try {
+      const r = await deps.scheduleFollowups({
+        email: lead.email,
+        firstName: lead.firstName,
+        lastName: lead.lastName,
+        business: lead.company,
+        personId: crm.ok ? crm.personId : null,
+        formId: lead.formId,
+        ...(lead.event ? { event: lead.event } : {}),
+        detail: lead.quiz ? `Quiz: ${QUIZ_GAPS[lead.quiz.topGap].label}` : lead.event ? `Workbook: ${lead.event}` : null,
+      });
+      if (r.ok) followups = r.added > 0 ? "added" : "already";
+      else if (r.notSetUp) followups = "not-set-up";
+      else followupsError = r.error ?? "unknown reason";
+    } catch (e) {
+      followupsError = e instanceof Error ? e.message : String(e);
+    }
+    if (followupsError) console.error(`[lead] ${lead.formId} Follow-Up List failed:`, followupsError);
+  }
+
   let visitorEmail: VisitorEmailStatus = !form.email ? "none" : form.emailOn ? "sent" : "off";
   let visitorEmailError: string | undefined;
   if (form.email && form.emailOn) {
@@ -542,7 +606,7 @@ export async function captureLead(lead: Lead, deps: LeadDeps = {}): Promise<Capt
     }
   }
 
-  const partial = { crm, consent, consentError, ghl, visitorEmail, visitorEmailError };
+  const partial = { crm, consent, consentError, ghl, visitorEmail, visitorEmailError, followups, followupsError };
   const notice = await send(deps, {
     kind: "notice",
     to: deps.noticeTo ?? env.LEAD_NOTICE_TO ?? BRETT_EMAIL,

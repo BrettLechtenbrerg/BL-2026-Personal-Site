@@ -3,7 +3,7 @@
 // three older routes that now only pass through to it).
 //   spam filter -> validateLead -> captureLead (CRM, consent, emails, GHL copy)
 // The logic lives in src/lib/lead.ts; this file only plugs in the real email
-// sender (Resend) and consent store (Supabase).
+// sender (Resend), consent store (Supabase) and Follow-Up List (Supabase).
 //==============================================================================
 
 import { createHash, randomUUID } from "crypto";
@@ -11,6 +11,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { BRETT_EMAIL } from "@/content/lead-forms";
 import { checkBotSignals, rejectBot } from "@/lib/bot-protection";
 import { captureLead, isTestEmail, validateLead, type OutgoingEmail, type SendResult } from "@/lib/lead";
+import { scheduleLead } from "@/lib/followups-store";
 import { grantFormConsent } from "@/lib/messaging/consent";
 import { sendEmail } from "@/lib/messaging/resend";
 import { textToEmailHtml } from "@/lib/messaging-render";
@@ -87,7 +88,7 @@ export async function handleLead(
   if (!checked.ok) return NextResponse.json({ error: checked.error }, { status: checked.status });
   const { lead } = checked;
 
-  const r = await captureLead(lead, { sendEmail: deliver, grantConsent: grantFormConsent });
+  const r = await captureLead(lead, { sendEmail: deliver, grantConsent: grantFormConsent, scheduleFollowups: (l) => scheduleLead(l) });
   if (!r.ok) {
     // It reached neither the CRM, GoHighLevel nor Brett's inbox: say so, never a false "success".
     console.error(`[lead] ${lead.formId} LOST: nothing received it.`);
@@ -106,6 +107,7 @@ export async function handleLead(
             consent: r.consent,
             ghl: r.ghl,
             visitorEmail: r.visitorEmail,
+            followups: r.followups,
             notice: r.noticeSent,
           },
         }
