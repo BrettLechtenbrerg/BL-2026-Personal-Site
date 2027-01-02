@@ -1,14 +1,17 @@
 //==============================================================================
 // POWER HUB — Follow-Up List API (hub session only)
 //==============================================================================
-// Personal touches only: nothing here sends an email or a text.
-// GET  → overdue / today / next 7 days, and recently done.
+// Nothing here sends an email or a text. The automatic emails (F1 to F12) go
+// out from the daily cron; this route only shows them, apart from the personal
+// touches, and "stop" closes them with the rest.
+// GET  → personal touches: overdue / today / next 7 days, and recently done;
+//        autoEmails: on or why not, waiting, and sent or skipped lately.
 // POST { action, ... }:
 //   done   { id, outcome?, note? }   touch done (date + name stamped);
 //                                    outcome "not_interested" stops the rest
 //   skip   { id, note? }             skip a waiting touch
 //   undo   { id }                    back to waiting
-//   stop   { email, note? }          stop every waiting touch for this person
+//   stop   { email, note? }          stop every waiting touch and automatic email for this person
 //   sweep  {}                        look in Twenty for new leads now (Twenty is only read)
 //   phone  { id, phone }             save a phone in Twenty for someone with none (Text and Call buttons)
 // Rows are never deleted; every click is kept in the row's history.
@@ -21,8 +24,11 @@ import { getServiceSupabase } from '@/lib/supabase-admin';
 import { OWNER, denverDate } from '@/lib/budget';
 import { CT, MissingTablesError, clientFailure, loadFollowups, must } from '@/lib/client-db';
 import {
-  FOLLOWUP_COLS, OUTCOMES, STEPS, addDays, clickPatch, groupList, isOpen, isOutcome, personName, sourceWords, touchText, type FollowupRow,
+  FOLLOWUP_COLS, OUTCOMES, STEPS, STOPPABLE, addDays, clickPatch, groupList, isEmailStep, isOutcome, personName, sourceWords, stopPatch, touchText,
+  type FollowupRow,
 } from '@/lib/followups';
+import { emailNumber, emailSubject } from '@/lib/followup-emails';
+import { followupEmailStatus } from '@/lib/followup-send-live';
 import { FollowupsNotSetUp } from '@/lib/followups-store';
 import { sweepTwenty } from '@/lib/followups-sweep';
 import { usPhone } from '@/lib/messaging/text-link';
@@ -48,6 +54,15 @@ function view(r: FollowupRow, contact?: { phone: string | null; body: string }) 
   };
 }
 
+// An automatic email on the list: its number and subject, and why it did not go when it did not.
+function emailView(r: FollowupRow) {
+  return {
+    ...view(r),
+    title: isEmailStep(r.step_key) ? `${emailNumber(r.step_key)} · ${emailSubject(r.step_key)}` : r.step_key,
+    error: r.error, attempts: r.attempts,
+  };
+}
+
 export async function GET() {
   const denied = await requireHubSession();
   if (denied) return denied;
@@ -64,6 +79,7 @@ export async function GET() {
       today, you: OWNER, people: new Set(rows.map((r) => r.email)).size, outcomes: OUTCOMES,
       overdue: g.overdue.map(withContact), dueToday: g.today.map(withContact),
       upcoming: g.upcoming.map((r) => view(r)), recent: g.recent.slice(0, 60).map((r) => view(r)),
+      autoEmails: { ...followupEmailStatus(), waiting: g.emailsWaiting.slice(0, 100).map(emailView), recent: g.emailsRecent.slice(0, 60).map(emailView) },
     });
   } catch (e) {
     return failure(e);
@@ -111,13 +127,11 @@ export async function POST(request: Request) {
     if (body.action === 'stop') {
       const email = text(body.email, 200)?.toLowerCase();
       if (!email) return bad('Unknown person.');
-      const open = must(await db.from(CT.followups).select(FOLLOWUP_COLS).eq('email', email).in('status', ['pending', 'failed'])) as unknown as FollowupRow[];
+      // Every waiting row of the person: personal touches and automatic emails alike.
+      const open = must(await db.from(CT.followups).select(FOLLOWUP_COLS).eq('email', email).in('status', STOPPABLE)) as unknown as FollowupRow[];
       const note = text(body.note, 300) ?? `Follow-ups stopped by ${who}`;
       for (const r of open) {
-        const { error } = await db.from(CT.followups).update({
-          status: 'stopped', note, done_on: today, done_by: who, done_at: now, updated_at: now,
-          history: [...(r.history ?? []), { action: 'stopped', on: today, by: who, at: now, note }].slice(-50),
-        }).eq('id', r.id).eq('updated_at', r.updated_at);
+        const { error } = await db.from(CT.followups).update(stopPatch(r, who, today, now, note)).eq('id', r.id).eq('updated_at', r.updated_at);
         if (error) throw new Error(error.message);
       }
       return NextResponse.json({ ok: true, stopped: open.length });
@@ -137,13 +151,9 @@ export async function POST(request: Request) {
     if (!data?.length) return bad('This one was just changed somewhere else. The list will refresh.', 409);
     let stopped = 0;
     if (body.action === 'done' && outcome === 'not_interested') {
-      const rest = must(await db.from(CT.followups).select('id, history, updated_at, status').eq('email', row.email).in('status', ['pending', 'failed']).neq('id', row.id)) as Pick<FollowupRow, 'id' | 'history' | 'updated_at' | 'status'>[];
-      for (const r of rest.filter((x) => isOpen(x.status))) {
-        const note = 'Not interested (follow-ups stopped)';
-        await db.from(CT.followups).update({
-          status: 'stopped', note, done_on: today, done_by: who, done_at: now, updated_at: now,
-          history: [...(r.history ?? []), { action: 'stopped', on: today, by: who, at: now, note }].slice(-50),
-        }).eq('id', r.id).eq('updated_at', r.updated_at);
+      const rest = must(await db.from(CT.followups).select('id, history, updated_at').eq('email', row.email).in('status', STOPPABLE).neq('id', row.id)) as Pick<FollowupRow, 'id' | 'history' | 'updated_at'>[];
+      for (const r of rest) {
+        await db.from(CT.followups).update(stopPatch(r, who, today, now, 'Not interested (follow-ups stopped)')).eq('id', r.id).eq('updated_at', r.updated_at);
         stopped++;
       }
     }

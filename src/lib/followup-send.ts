@@ -191,7 +191,11 @@ export interface SendDeps {
   rowsFor: (emails: string[]) => Promise<(PersonRow & { email: string })[]>;
   /** pending or failed -> sending, only if the row is still as it was read. false = someone else has it. */
   claim: (row: FollowupRow) => Promise<boolean>;
-  save: (id: string, patch: Record<string, unknown>) => Promise<void>;
+  /**
+   * Saves a patch. With `onlyIf`, only when the row still has that status and that many tries (so a click on the
+   * Follow-Up List made since the run read the row is never written over); false = it had changed, nothing saved.
+   */
+  save: (id: string, patch: Record<string, unknown>, onlyIf?: Pick<FollowupRow, 'status' | 'attempts'>) => Promise<boolean>;
   sendEmail: (m: OutgoingFollowup) => Promise<{ ok: boolean; providerMessageId?: string; error?: string }>;
   /** Must not throw: the log is a record, not a gate. */
   logMessage: (entry: HubLogRow) => Promise<void>;
@@ -211,9 +215,31 @@ export interface RunSummary {
   notes: string[];
 }
 
-const STUCK_NOTE = 'A send was started and never finished. It is not tried again, so it can never go twice. Check the message log.';
 const oneLine = (s: string | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e)).slice(0, 300);
+
+/** Whether anything may be sent at all, and if not, the one reason. The run and the hub page both ask this. */
+export type EmailSetup = { ready: true; address: string } | { ready: false; reason: 'off' | 'no-address' | 'no-unsubscribe' };
+export function emailSetup(d: Pick<SendDeps, 'switchValue' | 'mailingAddress' | 'unsubscribeUrl'>): EmailSetup {
+  if (d.switchValue !== 'on') return { ready: false, reason: 'off' };
+  const address = oneLine(d.mailingAddress);
+  if (!address) return { ready: false, reason: 'no-address' };
+  try {
+    linkFor(d, 'check');
+  } catch {
+    return { ready: false, reason: 'no-unsubscribe' };
+  }
+  return { ready: true, address };
+}
+/** The reason in a few plain words, for the Follow-Up List page. */
+export const SETUP_WORDS = { off: 'switched off', 'no-address': 'no mailing address set', 'no-unsubscribe': 'the unsubscribe link is not set up' } as const;
+const SETUP_NOTES = {
+  off: 'off: BL_FOLLOWUP_EMAILS is not "on"',
+  'no-address': 'nothing sent: no mailing address is set (BL_MAILING_ADDRESS)',
+  'no-unsubscribe': 'nothing sent: the unsubscribe link cannot be made (UNSUBSCRIBE_HMAC_SECRET)',
+} as const;
+
+const STUCK_NOTE = 'A send was started and never finished. It is not tried again, so it can never go twice. Check the message log.';
 
 function linkFor(deps: Pick<SendDeps, 'unsubscribeUrl'>, personId: string): string {
   const url = deps.unsubscribeUrl(personId);
@@ -232,15 +258,9 @@ async function lookUp(deps: Pick<SendDeps, 'consent'>, personId: string): Promis
 
 export async function runFollowupEmails(deps: SendDeps): Promise<RunSummary> {
   const out: RunSummary = { on: false, due: 0, sent: 0, skipped: 0, failed: 0, held: 0, notes: [] };
-  const stop = (note: string) => ({ ...out, notes: [note] });
-  if (deps.switchValue !== 'on') return stop('off: BL_FOLLOWUP_EMAILS is not "on"');
-  const address = oneLine(deps.mailingAddress);
-  if (!address) return stop('nothing sent: no mailing address is set (BL_MAILING_ADDRESS)');
-  try {
-    linkFor(deps, 'check');
-  } catch {
-    return stop('nothing sent: the unsubscribe link cannot be made (UNSUBSCRIBE_HMAC_SECRET)');
-  }
+  const setup = emailSetup(deps);
+  if (!setup.ready) return { ...out, notes: [SETUP_NOTES[setup.reason]] };
+  const { address } = setup;
   out.on = true;
 
   const due = await deps.listDue();
@@ -262,11 +282,11 @@ export async function runFollowupEmails(deps: SendDeps): Promise<RunSummary> {
       if (row.status === 'sending') {
         // Fresh: another run is sending it right now.
         if (Date.parse(row.updated_at) > Date.parse(deps.nowIso) - STUCK_AFTER_MS) continue;
-        await deps.save(row.id, {
+        const flagged = await deps.save(row.id, {
           status: 'failed', error: STUCK_NOTE, attempts: Math.max(row.attempts, MAX_ATTEMPTS),
           history: stamp('failed', row, STUCK_NOTE), updated_at: deps.nowIso,
-        });
-        out.failed++;
+        }, row);
+        if (flagged) out.failed++;
         continue;
       }
       const full = tries >= MAX_EMAILS_PER_RUN;
@@ -279,11 +299,11 @@ export async function runFollowupEmails(deps: SendDeps): Promise<RunSummary> {
       const decision = decideEmail(row, people.get(row.email) ?? [], { todayYmd: deps.todayYmd, consent });
       if (decision.do === 'leave') continue;
       if (decision.do === 'skip') {
-        await deps.save(row.id, {
+        const marked = await deps.save(row.id, {
           status: 'skipped', note: decision.reason, done_on: deps.todayYmd, done_by: 'System', done_at: deps.nowIso,
           history: stamp('skipped', row, decision.reason), updated_at: deps.nowIso,
-        });
-        out.skipped++;
+        }, row);
+        if (marked) out.skipped++;
         continue;
       }
       if (full) { hold(`held for the next run: the limit of ${MAX_EMAILS_PER_RUN} emails a run was reached`); continue; }

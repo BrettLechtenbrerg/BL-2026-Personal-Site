@@ -13,15 +13,19 @@ import { BRETT_EMAIL, SITE } from '../content/lead-forms';
 import { denverDate } from './budget';
 import { CT, must } from './client-db';
 import { FOLLOWUP_COLS, type FollowupRow } from './followups';
-import type { SendDeps } from './followup-send';
+import { SETUP_WORDS, emailSetup, type SendDeps } from './followup-send';
 import { emailConsentState, unsubscribeToken } from './messaging/consent';
 import { sendEmail } from './messaging/resend';
-
-export const followupEmailsOn = () => process.env.BL_FOLLOWUP_EMAILS === 'on';
 
 const site = () => (process.env.NEXT_PUBLIC_SITE_URL ?? SITE).replace(/\/$/, '');
 // The same link the Comms Hub puts under its marketing emails (src/lib/messaging/send.ts); /api/unsubscribe takes GET and POST.
 const unsubscribeUrl = (personId: string) => `${site()}/api/unsubscribe?token=${encodeURIComponent(unsubscribeToken(personId))}`;
+
+/** For the Follow-Up List page: are the automatic emails going out, and if not, why (a few plain words). */
+export function followupEmailStatus(): { on: boolean; why: string | null } {
+  const setup = emailSetup({ switchValue: process.env.BL_FOLLOWUP_EMAILS, mailingAddress: process.env.BL_MAILING_ADDRESS, unsubscribeUrl });
+  return setup.ready ? { on: true, why: null } : { on: false, why: SETUP_WORDS[setup.reason] };
+}
 
 /** `budgetMs`: how long the run may take before the rest waits for tomorrow (the cron also sweeps and reports in its 60 seconds). */
 export function liveFollowupEmailDeps(db: SupabaseClient, now = new Date(), budgetMs = 35_000): SendDeps {
@@ -55,9 +59,11 @@ export function liveFollowupEmailDeps(db: SupabaseClient, now = new Date(), budg
       if (error) throw new Error(error.message);
       return Boolean(data?.length);
     },
-    save: async (id, patch) => {
-      const { error } = await db.from(CT.followups).update(patch).eq('id', id);
+    save: async (id, patch, onlyIf) => {
+      const update = db.from(CT.followups).update(patch).eq('id', id);
+      const { data, error } = await (onlyIf ? update.eq('status', onlyIf.status).eq('attempts', onlyIf.attempts) : update).select('id');
       if (error) throw new Error(error.message);
+      return Boolean(data?.length);
     },
     sendEmail,
     logMessage: async (entry) => {

@@ -283,21 +283,44 @@ export interface ListGroups {
   today: FollowupRow[];
   upcoming: FollowupRow[];
   recent: FollowupRow[];
+  /** Automatic emails still to go: due within 7 days, or due already and not sent yet. */
+  emailsWaiting: FollowupRow[];
+  /** Automatic emails sent, skipped or stopped in the last 7 days. */
+  emailsRecent: FollowupRow[];
 }
 
-/** Personal touches: overdue / today / next 7 days. Recent: closed in the last 7 days. */
+/**
+ * Personal touches: overdue / today / next 7 days, and closed in the last 7 days.
+ * The automatic emails are kept apart: they are the site's work, not Brett's.
+ */
 export function groupList(rows: FollowupRow[], todayYmd: string): ListGroups {
   const week = addDays(todayYmd, 7);
   const byDue = (a: FollowupRow, b: FollowupRow) => a.due_on.localeCompare(b.due_on) || personName(a).localeCompare(personName(b));
-  const personalOpen = rows.filter((r) => r.channel === 'personal' && isOpen(r.status));
   const recentFrom = addDays(todayYmd, -7);
+  const closedLately = (channel: Channel) => rows
+    .filter((r) => r.channel === channel && !isOpen(r.status) && (r.done_on ?? '') >= recentFrom && !isStartSkip(r))
+    .sort((a, b) => (b.done_at ?? '').localeCompare(a.done_at ?? ''));
+  const personalOpen = rows.filter((r) => r.channel === 'personal' && isOpen(r.status));
   return {
     overdue: personalOpen.filter((r) => r.due_on < todayYmd).sort(byDue),
     today: personalOpen.filter((r) => r.due_on === todayYmd).sort(byDue),
-    upcoming: rows.filter((r) => isOpen(r.status) && r.due_on > todayYmd && r.due_on <= week).sort(byDue),
-    recent: rows
-      .filter((r) => !isOpen(r.status) && (r.done_on ?? '') >= recentFrom && !isStartSkip(r))
-      .sort((a, b) => (b.done_at ?? '').localeCompare(a.done_at ?? '')),
+    upcoming: personalOpen.filter((r) => r.due_on > todayYmd && r.due_on <= week).sort(byDue),
+    recent: closedLately('personal'),
+    emailsWaiting: rows.filter((r) => r.channel === 'email' && isOpen(r.status) && r.due_on <= week).sort(byDue),
+    emailsRecent: closedLately('email'),
+  };
+}
+
+//------------------------------------------------------------------------------
+// Stop all follow-ups for a person
+//------------------------------------------------------------------------------
+/** What "Stop all" closes: every waiting row of the person, personal touches and automatic emails alike. */
+export const STOPPABLE: Status[] = ['pending', 'failed'];
+
+export function stopPatch(row: Pick<FollowupRow, 'history'>, who: string, todayYmd: string, nowIso: string, note: string): Record<string, unknown> {
+  return {
+    status: 'stopped', note, done_on: todayYmd, done_by: who, done_at: nowIso, updated_at: nowIso,
+    history: [...(row.history ?? []), { action: 'stopped', on: todayYmd, by: who, at: nowIso, note }].slice(-50),
   };
 }
 

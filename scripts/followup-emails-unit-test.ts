@@ -7,10 +7,10 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { BOOKING_URL, GAP_STEPS, emailNumber, emailSubject, followupEmail, gapFromDetail, gapName } from '../src/lib/followup-emails.ts';
-import { EMAIL_LATE_DAYS, STEPS, addDays, buildSchedule, emailStepsFor, isEmailStep, type EmailStepKey, type FollowupRow, type StepKey } from '../src/lib/followups.ts';
+import { EMAIL_LATE_DAYS, STEPS, STOPPABLE, stopPatch, addDays, buildSchedule, emailStepsFor, isEmailStep, type EmailStepKey, type FollowupRow, type StepKey } from '../src/lib/followups.ts';
 import { applyEmail, bookBrettEmail, ebookEmail, quizEmail, type Lead } from '../src/lib/lead.ts';
 import {
-  ALSO_SKIPPED, APPLICATION_EMAILS_FROM, MAX_ATTEMPTS, MAX_EMAILS_PER_RUN, decideEmail, emailFooter, followupIdempotencyKey, hubMessageIdFor, runFollowupEmails,
+  ALSO_SKIPPED, APPLICATION_EMAILS_FROM, MAX_ATTEMPTS, MAX_EMAILS_PER_RUN, SETUP_WORDS, decideEmail, emailFooter, emailSetup, followupIdempotencyKey, hubMessageIdFor, runFollowupEmails,
   type Consent, type HubLogRow, type OutgoingFollowup, type PersonRow, type SendDeps,
 } from '../src/lib/followup-send.ts';
 import { BRETT_EMAIL, LEAD_FORMS, QUIZ_GAPS, type QuizGapId } from '../src/content/lead-forms.ts';
@@ -422,7 +422,12 @@ function world(rows: FollowupRow[], opts: { consent?: Record<string, Exclude<Con
         Object.assign(cur, { status: 'sending', updated_at: nowIso });
         return true;
       },
-      save: async (id, patch) => { calls.save++; Object.assign(get(id), patch); },
+      save: async (id, patch, onlyIf) => {
+        calls.save++;
+        if (onlyIf && (get(id).status !== onlyIf.status || get(id).attempts !== onlyIf.attempts)) return false;
+        Object.assign(get(id), patch);
+        return true;
+      },
       sendEmail: async (m) => {
         tried.push(m);
         const error = opts.sendFails?.(m, tried.length) ?? null;
@@ -641,6 +646,51 @@ test('two runs at once: a row claimed by another run is not sent', async () => {
   assert.equal((await clicked.run({ listDue: async () => read1 })).sent, 0);
   assert.equal(clicked.tried.length, 0);
   assert.equal(clicked.get('clicked').status, 'skipped');
+});
+
+test('"Stop all follow-ups": the person\'s waiting emails are never sent, and a later one is skipped too', async () => {
+  const rows = [
+    emailRow('f1-ebook-day3', { id: 'due-today' }),
+    emailRow('f2-ebook-day10', { id: 'later', due_on: addDays(TODAY, 7) }),
+    { ...emailRow('f1-ebook-day3', { id: 'touch', step_key: 'day1-welcome', channel: 'personal' }) },
+    emailRow('f1-ebook-day3', { id: 'someone-else', email: 'bo@example.com', person_id: 'p-bo' }),
+  ];
+  const w = world(rows);
+  // Brett presses "Stop all follow-ups" for Ana: what the route does to her waiting rows.
+  for (const r of w.table.filter((x) => x.email === 'ana@example.com' && STOPPABLE.includes(x.status))) Object.assign(r, stopPatch(r, 'Brett', TODAY, NOW, 'Follow-ups stopped by Brett'));
+  assert.deepEqual(w.table.map((r) => r.status), ['stopped', 'stopped', 'stopped', 'pending']);
+  assert.deepEqual((await w.run()).sent, 1);
+  await w.run({ todayYmd: addDays(TODAY, 7) });
+  assert.deepEqual(w.sent.map((m) => m.to), ['bo@example.com']);
+  // She sends another form later: the new email row is skipped, because she was stopped.
+  w.table.push(emailRow('f6-speaking-day4', { id: 'new-form', due_on: addDays(TODAY, 8) }));
+  await w.run({ todayYmd: addDays(TODAY, 8) });
+  assert.equal(w.sent.length, 1);
+  assert.deepEqual([w.get('new-form').status, w.get('new-form').note], ['skipped', 'Follow-ups were stopped for this person']);
+  // Stop pressed after the run read the row but before it claimed it: not sent.
+  const race = world([emailRow('f1-ebook-day3', { id: 'race' })]);
+  const readBefore = [{ ...race.get('race') }];
+  Object.assign(race.get('race'), stopPatch(race.get('race'), 'Brett', TODAY, NOW, 'Follow-ups stopped by Brett'));
+  const raced = await race.run({ listDue: async () => readBefore });
+  assert.deepEqual([raced.sent, raced.skipped, race.tried.length], [0, 0, 0]);
+  // His click stands exactly as he made it: the run does not write over it.
+  assert.deepEqual([race.get('race').status, race.get('race').done_by, race.get('race').note], ['stopped', 'Brett', 'Follow-ups stopped by Brett']);
+  assert.deepEqual(race.get('race').history.map((h) => h.action), ['stopped']);
+});
+
+test('the status line on the Follow-Up List: on, or the one reason why not, by the same check the run uses', () => {
+  const ok = { switchValue: 'on', mailingAddress: ADDRESS, unsubscribeUrl: unsubLink };
+  assert.deepEqual(emailSetup(ok), { ready: true, address: ADDRESS });
+  const reason = (o: Partial<typeof ok> & { switchValue?: string; mailingAddress?: string }) => { const s = emailSetup({ ...ok, ...o }); return s.ready ? 'on' : SETUP_WORDS[s.reason]; };
+  assert.equal(reason({ switchValue: undefined }), 'switched off');
+  assert.equal(reason({ switchValue: 'ON' }), 'switched off');
+  assert.equal(reason({ mailingAddress: '  ' }), 'no mailing address set');
+  assert.equal(reason({ mailingAddress: undefined }), 'no mailing address set');
+  assert.equal(reason({ unsubscribeUrl: () => { throw new Error('UNSUBSCRIBE_HMAC_SECRET not set.'); } }), 'the unsubscribe link is not set up');
+  // Off wins over everything else, so "switched off" is what Brett reads until he turns it on.
+  assert.equal(reason({ switchValue: 'off', mailingAddress: '' }), 'switched off');
+  const live = read('../src/lib/followup-send-live.ts');
+  assert.match(live, /export function followupEmailStatus\(\)[\s\S]*?emailSetup\(\{ switchValue: process\.env\.BL_FOLLOWUP_EMAILS, mailingAddress: process\.env\.BL_MAILING_ADDRESS, unsubscribeUrl \}\)/);
 });
 
 test('a send that was started and never finished is flagged once and never tried again', async () => {

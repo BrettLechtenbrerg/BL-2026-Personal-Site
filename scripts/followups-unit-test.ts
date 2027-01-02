@@ -2,9 +2,10 @@
 //   node --test --experimental-strip-types scripts/followups-unit-test.ts
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
-  FOLLOWUPS_START, FRESH_START, LATE_START_NOTE, STEPS, addDays, buildSchedule, clickPatch, formFromCardName, groupList, isStartSkip,
-  sourceWords, stepsFor, touchText, type FollowupRow, type StepKey,
+  FOLLOWUPS_START, FRESH_START, LATE_START_NOTE, STEPS, STOPPABLE, addDays, buildSchedule, clickPatch, formFromCardName, groupList, isStartSkip,
+  sourceWords, stepsFor, stopPatch, touchText, type FollowupRow, type StepKey,
 } from '../src/lib/followups.ts';
 import { insertSchedule, scheduleLead } from '../src/lib/followups-store.ts';
 import { sweepTwenty } from '../src/lib/followups-sweep.ts';
@@ -107,6 +108,57 @@ test('the list: overdue, today, next 7 days, recently closed', () => {
   assert.deepEqual(g.today.map((r) => r.id), ['b']);
   assert.deepEqual(g.upcoming.map((r) => r.id), ['c']);
   assert.deepEqual(g.recent.map((r) => r.id), ['s', 'f']);
+});
+
+test('the list keeps automatic emails apart: never among the personal touches, in their own waiting and recent groups', () => {
+  const mail = (o: Partial<FollowupRow>) => row({ channel: 'email', step_key: 'f1-ebook-day3', ...o });
+  const g = groupList([
+    row({ id: 'touch-soon', due_on: '2027-01-15', step_key: 'day14-checkin' }),
+    row({ id: 'touch-done', status: 'done', done_on: '2027-01-11', done_at: NOW }),
+    mail({ id: 'm-soon', due_on: '2027-01-14' }),
+    mail({ id: 'm-today', due_on: '2027-01-12' }),
+    mail({ id: 'm-waiting', due_on: '2027-01-10' }), // due already, not sent (the switch is off)
+    mail({ id: 'm-failed', due_on: '2027-01-11', status: 'failed', attempts: 1, error: 'boom' }),
+    mail({ id: 'm-far', due_on: '2027-01-30' }),
+    mail({ id: 'm-sent', status: 'sent', done_on: '2027-01-11', done_by: 'System', done_at: '2027-01-11T14:30:00.000Z' }),
+    mail({ id: 'm-skipped', status: 'skipped', done_on: '2027-01-12', done_by: 'System', done_at: '2027-01-12T14:30:00.000Z', note: 'Unsubscribed' }),
+    mail({ id: 'm-stopped', status: 'stopped', done_on: '2027-01-12', done_by: 'Brett', done_at: '2027-01-12T18:00:00.000Z' }),
+    mail({ id: 'm-old', status: 'sent', done_on: '2027-01-02', done_at: '2027-01-02T14:30:00.000Z' }),
+    mail({ id: 'm-start-skip', status: 'skipped', done_on: '2027-01-12', note: LATE_START_NOTE }),
+  ], '2027-01-12');
+  assert.deepEqual([g.overdue, g.today].map((x) => x.length), [0, 0]);
+  assert.deepEqual(g.upcoming.map((r) => r.id), ['touch-soon']);
+  assert.deepEqual(g.recent.map((r) => r.id), ['touch-done']);
+  assert.deepEqual(g.emailsWaiting.map((r) => r.id), ['m-waiting', 'm-failed', 'm-today', 'm-soon']);
+  assert.deepEqual(g.emailsRecent.map((r) => r.id), ['m-stopped', 'm-skipped', 'm-sent']);
+  for (const list of [g.overdue, g.today, g.upcoming, g.recent]) assert.ok(list.every((r) => r.channel === 'personal'));
+});
+
+test('"Stop all follow-ups" closes the person\'s waiting automatic emails with the personal touches', () => {
+  assert.deepEqual(STOPPABLE, ['pending', 'failed']);
+  const rows = [
+    row({ id: 'touch', status: 'pending' }),
+    row({ id: 'mail', channel: 'email', step_key: 'f1-ebook-day3', status: 'pending' }),
+    row({ id: 'mail-failed', channel: 'email', step_key: 'f2-ebook-day10', status: 'failed', attempts: 1, history: [{ action: 'failed', on: '2027-01-11', by: 'System', at: NOW }] }),
+    row({ id: 'mail-sent', channel: 'email', step_key: 'f3-ebook-day21', status: 'sent' }),
+    row({ id: 'mail-sending', channel: 'email', step_key: 'f4-quiz-day3', status: 'sending' }),
+  ];
+  // What the route does: every row of the person in a stoppable status, no matter the channel.
+  const stopped = rows.filter((r) => STOPPABLE.includes(r.status)).map((r) => ({ ...r, ...stopPatch(r, 'Brett', '2027-01-12', NOW, 'Follow-ups stopped by Brett') } as FollowupRow));
+  assert.deepEqual(stopped.map((r) => [r.id, r.status, r.done_by, r.done_on, r.note]), [
+    ['touch', 'stopped', 'Brett', '2027-01-12', 'Follow-ups stopped by Brett'],
+    ['mail', 'stopped', 'Brett', '2027-01-12', 'Follow-ups stopped by Brett'],
+    ['mail-failed', 'stopped', 'Brett', '2027-01-12', 'Follow-ups stopped by Brett'],
+  ]);
+  assert.deepEqual(stopped[2].history.map((h) => h.action), ['failed', 'stopped']);
+  // A stopped email can be put back by hand, like a stopped touch.
+  const undo = clickPatch(stopped[1], 'undo', 'Brett', '2027-01-13', NOW);
+  assert.ok(undo.ok && undo.patch.status === 'pending');
+  // The route asks for the person's rows by status only: nothing in it narrows "stop" to one channel.
+  const route = readFileSync(new URL('../src/app/api/hub/followups/route.ts', import.meta.url), 'utf8');
+  assert.equal(route.split(".in('status', STOPPABLE)").length - 1, 2);
+  assert.equal(route.split('stopPatch(').length - 1, 2);
+  assert.doesNotMatch(route, /\.eq\('channel'/);
 });
 
 test('Done / Skip / Undo stamp the date and the name, and keep the history', () => {
