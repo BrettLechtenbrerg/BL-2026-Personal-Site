@@ -264,6 +264,7 @@ const SETUP_NOTES = {
 } as const;
 
 const STUCK_NOTE = 'A send was started and never finished. It is not tried again, so it can never go twice. Check the message log.';
+const KEY_USED_NOTE = 'Resend says this email was already asked for in the last 24 hours, so it may have gone. It is not tried again, so it can never go twice. Check the message log.';
 
 function linkFor(deps: Pick<SendDeps, 'unsubscribeUrl'>, personId: string): string {
   const url = deps.unsubscribeUrl(personId);
@@ -345,18 +346,21 @@ export async function runFollowupEmails(deps: SendDeps): Promise<RunSummary> {
       const text = mail.text + foot.text;
       const idempotencyKey = followupIdempotencyKey(row);
       const hubMessageId = hubMessageIdFor(idempotencyKey, row.attempts + 1);
+      // The tag Resend gets is the same on every try, so a retry is the same request: Resend then answers what the first try got.
+      const tagId = hubMessageIdFor(idempotencyKey, 1);
       // Someone else has it (another run, or a click on the Follow-Up List): leave it alone.
       if (!(await deps.claim(row))) continue;
       tries++;
       const r = await deps
-        .sendEmail({ to: row.email, subject: mail.subject, text, html: mail.html + foot.html, replyTo: deps.replyTo, idempotencyKey, hubMessageId, unsubscribeUrl })
+        .sendEmail({ to: row.email, subject: mail.subject, text, html: mail.html + foot.html, replyTo: deps.replyTo, idempotencyKey, hubMessageId: tagId, unsubscribeUrl })
         .catch((e) => ({ ok: false, providerMessageId: undefined, error: why(e) }));
-      // Resend already has this row's email under the same key: it went, or is going, once.
-      const went = r.ok || /idempoten/i.test(r.error ?? '');
-      const error = went ? null : (r.error ?? 'Send failed.').slice(0, 300);
+      const went = r.ok;
+      // Resend has this row's key from an earlier try but will not say how that try ended: never called sent, never tried again.
+      const keyUsed = !went && /idempoten/i.test(r.error ?? '');
+      const error = went ? null : keyUsed ? KEY_USED_NOTE : (r.error ?? 'Send failed.').slice(0, 300);
       await deps.save(row.id, went
         ? { status: 'sent', done_on: deps.todayYmd, done_by: 'System', done_at: deps.nowIso, error: null, attempts: row.attempts + 1, history: stamp('sent', row), updated_at: deps.nowIso }
-        : { status: 'failed', error, attempts: row.attempts + 1, history: stamp('failed', row), updated_at: deps.nowIso });
+        : { status: 'failed', error, attempts: keyUsed ? Math.max(row.attempts + 1, MAX_ATTEMPTS) : row.attempts + 1, history: stamp('failed', row, keyUsed ? KEY_USED_NOTE : undefined), updated_at: deps.nowIso });
       if (went) out.sent++;
       else out.failed++;
       await deps.logMessage({

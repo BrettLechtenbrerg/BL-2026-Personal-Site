@@ -616,10 +616,14 @@ test('a second run sends nothing twice', async () => {
   assert.equal(followupIdempotencyKey(retried), followupIdempotencyKey(a));
   assert.notEqual(followupIdempotencyKey({ ...a, id: 'k2' }), followupIdempotencyKey(a));
   assert.notEqual(followupIdempotencyKey({ ...a, email: 'someone@else.com' }), followupIdempotencyKey(a));
-  // Resend answering "I already have this key" means it went once: marked sent, not tried again.
+  // Resend answering "I already have this key" does not say whether it went: never called sent, flagged, and never tried again.
   const dup = world([emailRow('f1-ebook-day3', { id: 'dup' })], { sendFails: () => 'invalid_idempotent_request: This idempotency key has been used' });
-  assert.deepEqual([(await dup.run()).sent, dup.get('dup').status], [1, 'sent']);
+  const dupRun = await dup.run();
+  assert.deepEqual([dupRun.sent, dupRun.failed, dup.get('dup').status, dup.get('dup').attempts], [0, 1, 'failed', MAX_ATTEMPTS]);
+  assert.match(dup.get('dup').error ?? '', /may have gone/);
+  assert.deepEqual(dup.log.map((l) => l.status), ['failed']);
   await dup.run({ todayYmd: addDays(TODAY, 1) });
+  await dup.run({ todayYmd: addDays(TODAY, 2) });
   assert.equal(dup.tried.length, 1);
 });
 
@@ -752,6 +756,8 @@ test('failed, then retried on later runs, up to 3 tries and never past the 3-day
   assert.deepEqual([w.get('retry').status, w.get('retry').attempts, w.get('retry').error, w.get('retry').done_on], ['sent', 2, null, addDays(TODAY, 1)]);
   assert.deepEqual(w.get('retry').history.map((h) => h.action), ['failed', 'sent']);
   assert.equal(w.tried[0].idempotencyKey, w.tried[1].idempotencyKey);
+  // A retry is the same request to Resend (same key, same tag), so Resend can answer what the first try got.
+  assert.deepEqual(w.tried[0], w.tried[1]);
   // Each try has its own line in the hub's log (the log is insert-only).
   assert.deepEqual(w.log.map((l) => [l.status, l.provider, l.error]), [['failed', null, 'application_error: Resend is down'], ['sent', 'resend', null]]);
   assert.notEqual(w.log[0].id, w.log[1].id);
