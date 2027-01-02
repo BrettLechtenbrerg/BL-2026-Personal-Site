@@ -10,7 +10,7 @@ import {
   type FollowupLead, type FollowupResult, type Lead, type LeadDeps, type OutgoingEmail,
 } from '../src/lib/lead.ts';
 import { scheduleLead } from '../src/lib/followups-store.ts';
-import { BOOK_URL, BOOK_TITLE, BRETT_EMAIL, CONSENT_LINE, LEAD_FORMS, type LeadForm, type LeadFormId } from '../src/content/lead-forms.ts';
+import { BOOK_URL, BOOK_TITLE, BOTH_ALLOWED, BRETT_EMAIL, CONSENT_LINE, LEAD_FORMS, type LeadForm, type LeadFormId } from '../src/content/lead-forms.ts';
 import { spamReasonIn } from '../src/lib/spam-signals.ts';
 
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -508,21 +508,21 @@ test('the notice to Brett lists what they sent', () => {
 test('the switches: no form can send the visitor two emails', () => {
   for (const id of Object.keys(LEAD_FORMS) as LeadFormId[]) {
     const f = LEAD_FORMS[id];
-    assert.ok(!(f.emailOn && f.ghlCopy), `${id}: its own email and GoHighLevel's copy are both on`);
-    // Since Stage 4 the site sends every follow-up email itself: GoHighLevel gets no copy of any form, the application included.
-    assert.equal(f.ghlCopy, false, id);
+    if (!BOTH_ALLOWED.includes(id)) assert.ok(!(f.emailOn && f.ghlCopy), `${id}: its own email and GoHighLevel's copy are both on`);
+    // Until the site's own follow-up emails are switched on, the application must keep going to GoHighLevel.
+    // When it goes off, set APPLICATION_EMAILS_FROM (src/lib/followup-send.ts) to that day in the same commit.
+    if (id === 'masters-edge-apply') assert.equal(f.ghlCopy, true);
     assert.ok(f.consent.includes('Brett Lechtenberg') && /unsubscribe/i.test(f.consent), id);
   }
-  // No form is excepted from the rule any more.
-  assert.doesNotMatch(readFileSync(new URL('../src/content/lead-forms.ts', import.meta.url), 'utf8'), /BOTH_ALLOWED/);
+  assert.deepEqual(BOTH_ALLOWED, ['masters-edge-apply']);
 });
 
-test('the live switches: every form\'s own email on (the workbook has none), GoHighLevel copy off for all five', () => {
+test('the live switches after Brett\'s yes on 1 Jan 2027', () => {
   const live = Object.fromEntries((Object.keys(LEAD_FORMS) as LeadFormId[]).map((id) => [id, [LEAD_FORMS[id].emailOn, LEAD_FORMS[id].ghlCopy]]));
   assert.deepEqual(live, {
     ebook: [true, false],
     'team-quiz': [true, false],
-    'masters-edge-apply': [true, false],
+    'masters-edge-apply': [true, true],
     'book-brett': [true, false],
     workbook: [false, false],
   });

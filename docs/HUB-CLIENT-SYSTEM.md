@@ -86,7 +86,7 @@ with `sent_by` `followup:<step key>`.
 - F6, F7, F10: anyone Brett marked "Talked with them" or "Booked a call".
 - F11: anyone who has saved the finished workbook.
 - F4, F5: skipped when no quiz result was saved with the lead (a quiz lead found only by the sweep).
-- F8, F9, F10: anyone who applied before 2 Jan 2027 (`APPLICATION_EMAILS_FROM`), while GoHighLevel still got the
+- F8, F9, F10: anyone who applied before the day in `APPLICATION_EMAILS_FROM`, while GoHighLevel still got the
   application. These three are also held whenever the application's `ghlCopy` switch is on, so nobody gets two sets.
 - **The 3-day rule:** an email more than 3 days late is skipped, never sent late.
 
@@ -106,8 +106,10 @@ Journey score. "Stop all follow-ups" closes a person's waiting emails too.
 `gap-hiring`), `&first=Dana` for the sample first name, `&format=html` to see the email itself. The footer shows the
 real mailing address if it is set, else "[mailing address not set]", and a placeholder unsubscribe link.
 
-**GoHighLevel.** Since Stage 4 no form sends GoHighLevel a copy (`ghlCopy` is off for all five in
-`src/content/lead-forms.ts`): the application's GoHighLevel emails are replaced by F8 to F10.
+**GoHighLevel.** Only the Master's Edge application still sends GoHighLevel a copy (`ghlCopy` in
+`src/content/lead-forms.ts`), so its GoHighLevel emails keep going out and F8 to F10 are held. When the automatic
+emails are switched on in Vercel, turn that `ghlCopy` off and set `APPLICATION_EMAILS_FROM`
+(`src/lib/followup-send.ts`) to that day in the same commit; from then on F8 to F10 replace GoHighLevel's set.
 
 ## Client Journey
 
