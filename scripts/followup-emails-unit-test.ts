@@ -10,7 +10,7 @@ import { BOOKING_URL, GAP_STEPS, emailNumber, emailSubject, followupEmail, gapFr
 import { EMAIL_LATE_DAYS, STEPS, addDays, buildSchedule, emailStepsFor, isEmailStep, type EmailStepKey, type FollowupRow, type StepKey } from '../src/lib/followups.ts';
 import { applyEmail, bookBrettEmail, ebookEmail, quizEmail, type Lead } from '../src/lib/lead.ts';
 import {
-  ALSO_SKIPPED, MAX_ATTEMPTS, MAX_EMAILS_PER_RUN, decideEmail, emailFooter, followupIdempotencyKey, hubMessageIdFor, runFollowupEmails,
+  ALSO_SKIPPED, APPLICATION_EMAILS_FROM, MAX_ATTEMPTS, MAX_EMAILS_PER_RUN, decideEmail, emailFooter, followupIdempotencyKey, hubMessageIdFor, runFollowupEmails,
   type Consent, type HubLogRow, type OutgoingFollowup, type PersonRow, type SendDeps,
 } from '../src/lib/followup-send.ts';
 import { BRETT_EMAIL, LEAD_FORMS, QUIZ_GAPS, type QuizGapId } from '../src/content/lead-forms.ts';
@@ -302,7 +302,8 @@ test('skip rules, the standing list: stopped, not interested, before 1 Jan 2027,
     assert.deepEqual(decide(emailRow(step), [other({ status: 'stopped' })]), skipped('Follow-ups were stopped for this person'), step);
     assert.deepEqual(decide(emailRow(step), [other({ status: 'done', outcome: 'not_interested' })]), skipped('Marked "Not interested"'), step);
     assert.deepEqual(decide(emailRow(step, { lead_on: '2026-12-31' })), skipped('Came in before 1 Jan 2027'), step);
-    assert.deepEqual(decide(emailRow(step, { lead_on: '2027-01-01', due_on: TODAY })), SEND, step);
+    // The first day counts (the application set has its own, later first day: see its test below).
+    if (STEP_FORM[step] !== 'masters-edge-apply') assert.deepEqual(decide(emailRow(step, { lead_on: '2027-01-01', due_on: TODAY })), SEND, step);
     assert.deepEqual(decide(emailRow(step, { email: 'brett+edgetest-7@brettlechtenberg.com' })), skipped('Test address'), step);
     assert.deepEqual(decide(emailRow(step, { person_id: null })), skipped('No CRM record, so their OK to be emailed could not be checked'), step);
     // Ordinary history does not stop anything.
@@ -747,12 +748,34 @@ test('application emails F8 to F10 are held while GoHighLevel still gets a copy 
   // Once the copy is off for that form, they go.
   const off = world(rows.slice(0, 3));
   assert.equal((await off.run({ forms: FORMS_GHL_OFF })).sent, 3);
-  // With nothing handed in, the site's own switches decide.
+  // With nothing handed in, the site's own switches decide. Since 2 Jan 2027 no form has a GoHighLevel copy, so they go.
   const real = world(rows.slice(0, 3));
   const r = await real.run({ forms: undefined });
-  assert.deepEqual([r.sent, r.held], LEAD_FORMS['masters-edge-apply'].ghlCopy ? [0, 3] : [3, 0]);
-  // No other form has a GoHighLevel copy today, so only the application can be held.
-  for (const [id, form] of Object.entries(LEAD_FORMS)) assert.equal(form.ghlCopy, id === 'masters-edge-apply' ? form.ghlCopy : false, id);
+  assert.deepEqual([r.sent, r.held], [3, 0]);
+  for (const [id, form] of Object.entries(LEAD_FORMS)) assert.equal(form.ghlCopy, false, id);
+});
+
+test('someone who applied while GoHighLevel still got the application never gets F8 to F10', async () => {
+  assert.equal(APPLICATION_EMAILS_FROM, '2027-01-02');
+  const WHY = 'Applied before the site took over these emails';
+  for (const step of ['f8-apply-day4', 'f9-apply-day10', 'f10-apply-day21'] as const) {
+    const due = (leadOn: string) => emailRow(step, { lead_on: leadOn, due_on: addDays(leadOn, STEPS[step].day) });
+    const on = (leadOn: string) => decideEmail(due(leadOn), [], { todayYmd: addDays(leadOn, STEPS[step].day), consent: 'yes' });
+    assert.deepEqual(on('2027-01-01'), skipped(WHY), step);
+    assert.deepEqual(on('2027-01-02'), SEND, step);
+    assert.deepEqual(on('2027-03-15'), SEND, step);
+  }
+  // Only the application set: someone who sent another form on 1 Jan gets that form's emails.
+  for (const step of EMAIL_STEPS.filter((k) => STEP_FORM[k] !== 'masters-edge-apply')) {
+    const row = emailRow(step, { lead_on: '2027-01-01', due_on: addDays('2027-01-01', STEPS[step].day) });
+    assert.deepEqual(decideEmail(row, [], { todayYmd: row.due_on, consent: 'yes' }), SEND, step);
+  }
+  // In a run: marked skipped with the reason, nothing sent, the row kept.
+  const w = world([emailRow('f8-apply-day4', { id: 'early', lead_on: '2027-01-01', due_on: '2027-01-05' }), emailRow('f8-apply-day4', { id: 'after', email: 'sam@example.com', person_id: 'p-sam', lead_on: '2027-01-02', due_on: '2027-01-06' })]);
+  const out = await w.run({ todayYmd: '2027-01-06' });
+  assert.deepEqual([out.sent, out.skipped], [1, 1]);
+  assert.deepEqual(w.sent.map((m) => m.to), ['sam@example.com']);
+  assert.deepEqual([w.get('early').status, w.get('early').note], ['skipped', WHY]);
 });
 
 //------------------------------------------------------------------------------

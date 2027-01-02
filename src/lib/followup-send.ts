@@ -29,6 +29,8 @@ import { followupEmail, gapFromDetail, needsQuizGap } from './followup-emails.ts
 export const MAX_EMAILS_PER_RUN = 40;
 /** A send that failed is tried again on later runs, up to this many tries in all. */
 export const MAX_ATTEMPTS = 3;
+/** The day GoHighLevel stopped getting the application. Earlier applicants are in its own email set, so F8 to F10 skip them. */
+export const APPLICATION_EMAILS_FROM = '2027-01-02';
 const STUCK_AFTER_MS = 60 * 60 * 1000;
 
 //------------------------------------------------------------------------------
@@ -83,7 +85,7 @@ const skip = (reason: string): Decision => ({ do: 'skip', reason });
 
 /** What to do with one email row today, given the person's other rows and their OK to be emailed. */
 export function decideEmail(
-  row: Pick<FollowupRow, 'email' | 'person_id' | 'lead_on' | 'step_key' | 'channel' | 'due_on' | 'status' | 'attempts' | 'detail'>,
+  row: Pick<FollowupRow, 'email' | 'person_id' | 'form_id' | 'lead_on' | 'step_key' | 'channel' | 'due_on' | 'status' | 'attempts' | 'detail'>,
   person: PersonRow[],
   facts: { todayYmd: string; consent: Consent },
 ): Decision {
@@ -95,6 +97,7 @@ export function decideEmail(
 
   if (isTestEmail(row.email)) return skip('Test address');
   if (row.lead_on < FRESH_START) return skip('Came in before 1 Jan 2027');
+  if (row.form_id === 'masters-edge-apply' && row.lead_on < APPLICATION_EMAILS_FROM) return skip('Applied before the site took over these emails');
   if (person.some((r) => r.status === 'stopped')) return skip('Follow-ups were stopped for this person');
   if (person.some((r) => r.outcome === 'not_interested')) return skip('Marked "Not interested"');
   if (daysBetween(row.due_on, facts.todayYmd) > EMAIL_LATE_DAYS) return skip(`More than ${EMAIL_LATE_DAYS} days late, so not sent`);

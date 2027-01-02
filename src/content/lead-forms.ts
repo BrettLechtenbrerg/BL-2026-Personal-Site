@@ -3,8 +3,9 @@
 //
 // The two switches per form:
 //   emailOn  - this site sends the visitor's email. Brett OK'd the wording on 1 Jan 2027 (docs/crm/LEAD-EMAILS-FOR-BRETT.md).
-//   ghlCopy  - GoHighLevel still gets a copy, so its own emails keep going out.
-// Never both on for a form whose GoHighLevel workflow emails the visitor (two emails); scripts/lead-unit-test.ts checks it.
+//   ghlCopy  - GoHighLevel still gets a copy, so its own emails keep going out. Off for all five forms since
+//              2 Jan 2027 (Stage 4): the site's own follow-up emails (src/lib/followup-emails.ts) took over.
+// Never both on for one form (the visitor would get two emails); scripts/lead-unit-test.ts checks it.
 
 export const SITE = "https://www.brettlechtenberg.com";
 export const BRETT_EMAIL = "brett@brettlechtenberg.com";
@@ -77,7 +78,7 @@ export const LEAD_FORMS = {
     ghlCopy: false,
     ghlEnv: { default: "GHL_TEAM_WEBHOOK_URL" },
   },
-  // Stays on GoHighLevel until its nurture emails are rebuilt (Stage 4), even after its "got it" email is on.
+  // Its GoHighLevel nurture emails are replaced by F8 to F10 (Stage 4), so GoHighLevel no longer gets a copy.
   "masters-edge-apply": {
     label: "Master's Edge application",
     where: "Master's Edge Program application (brettlechtenberg.com/masters-edge-program/apply)",
@@ -85,7 +86,7 @@ export const LEAD_FORMS = {
     giftUrl: null,
     email: "masters-edge-apply",
     emailOn: true,
-    ghlCopy: true,
+    ghlCopy: false,
     ghlEnv: { default: "GHL_APPLY_WEBHOOK_URL" },
   },
   "book-brett": {
@@ -112,6 +113,3 @@ export const LEAD_FORMS = {
 
 export type LeadFormId = keyof typeof LEAD_FORMS;
 export const isLeadFormId = (v: unknown): v is LeadFormId => typeof v === "string" && Object.hasOwn(LEAD_FORMS, v);
-// The one form allowed to have emailOn and ghlCopy both true: its GoHighLevel emails are the nurture set, which stays
-// there until Stage 4. Every other form would send the visitor two emails.
-export const BOTH_ALLOWED: LeadFormId[] = ["masters-edge-apply"];
