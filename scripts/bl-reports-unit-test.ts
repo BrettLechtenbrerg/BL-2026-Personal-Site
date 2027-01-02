@@ -17,7 +17,8 @@ const fu = (o: Partial<FollowupRow>): FollowupRow => ({
   created_at: '', updated_at: '', ...o,
 });
 const pay = (o: Partial<ReportPayment>): ReportPayment => ({ paid_on: '2027-01-12', amount_cents: 4900, line_key: 'individual_coaching', item: 'Coaching session', payer: 'Ana', payer_email: 'ana@example.com', voided_at: null, source: 'stripe', ...o });
-const input = (o: Partial<ReportInput>): ReportInput => ({ followups: [], payments: [], upgrades: [], names: new Map(), ...o });
+const input = (o: Partial<ReportInput>): ReportInput => ({ followups: [], payments: [], upgrades: [], names: new Map(), autoEmails: { on: true, why: null }, ...o });
+const mail = (o: Partial<FollowupRow>) => fu({ channel: 'email', step_key: 'f1-ebook-day3', ...o });
 const upgrade = (o: Partial<UpgradeRow>): UpgradeRow => ({
   id: 'u', email: 'ana@example.com', name: 'Ana Lopez', person_id: null, offer: 'masters_edge', ready_reason: null, override_note: null, missing_at_start: null,
   recorded_after: false, invited_on: '2027-01-11', invited_by: 'Brett', call_on: null, call_set_by: null, call_held_on: null, call_held_by: null,
@@ -70,7 +71,9 @@ test('daily email: subject counts, BL wording, and nothing TSAI had that BL does
   assert.match(m.text, /DUE AND NOT DONE \(1\)\n- Bo Lopez: Personal welcome \(Tue, Jan 12\)/);
   assert.match(m.text, /PAYMENTS \(1, \$49\)\n- Ana: Coaching session/); // no follow-up row: the name on the payment
   assert.match(m.html, /https:\/\/www\.brettlechtenberg\.com\/hub\/follow-ups/);
-  assert.doesNotMatch(m.text + m.html, /Lab|GoHighLevel|GHL|recurring|Manny|TSAI|Total Success|FOLLOWUPS|emails? (sent|waiting)|—/i);
+  assert.doesNotMatch(m.text + m.html, /Lab|GoHighLevel|GHL|recurring|Manny|TSAI|Total Success|FOLLOWUPS|—/i);
+  // Automatic emails on, none due: one quiet line.
+  assert.match(m.text, /AUTOMATIC EMAILS SENT \(0\)\nNone sent\.\n/);
   const quiet = buildDailyEmail(computeDaily(input({}), '2027-01-12'), SITE);
   assert.equal(quiet.subject, 'BL daily: Tue, Jan 12 · 0 new leads · all touches done');
 });
@@ -114,6 +117,55 @@ test('privacy: no email address and no phone number in either report, whatever t
   assert.match(weekly.text, /Lou Park: Personal check-in \(Tue, Jan 19\)/);
 });
 
+test('automatic emails in the reports: sent yesterday and waiting (daily), sent last week by email (weekly); never counted as touches', () => {
+  const followups = [
+    fu({ status: 'done', done_on: '2027-01-12', done_by: 'Brett' }),
+    mail({ status: 'sent', done_on: '2027-01-12', done_by: 'System', due_on: '2027-01-12' }),
+    mail({ email: 'pat@kim.org', first_name: 'Pat', last_name: 'Kim', form_id: 'team-quiz', step_key: 'f4-quiz-day3', status: 'sent', done_on: '2027-01-12', done_by: 'System' }),
+    mail({ email: 'bo@example.com', first_name: 'Bo', step_key: 'f1-ebook-day3', status: 'sent', done_on: '2027-01-14', done_by: 'System' }),
+    mail({ email: 'old@example.com', step_key: 'f10-apply-day21', form_id: 'masters-edge-apply', status: 'sent', done_on: '2027-01-15', done_by: 'System' }),
+    mail({ email: 'early@example.com', step_key: 'f2-ebook-day10', status: 'sent', done_on: '2027-01-08', done_by: 'System' }), // the week before
+    mail({ email: 'cy@example.com', first_name: 'Cy', status: 'pending', due_on: '2027-01-12' }), // waiting
+    mail({ email: 'dee@example.com', first_name: 'Dee', status: 'failed', attempts: 1, due_on: '2027-01-11' }), // waiting
+    mail({ email: 'eve@example.com', first_name: 'Eve', status: 'pending', due_on: '2027-01-13' }), // not due yet that day
+    mail({ email: 'fay@example.com', first_name: 'Fay', status: 'skipped', done_on: '2027-01-12', done_by: 'System', note: 'Unsubscribed' }),
+  ];
+  const d = computeDaily(input({ followups }), '2027-01-12');
+  assert.deepEqual(d.emailsSent, [
+    { name: 'Ana Lopez', what: 'F1: One strategy to try with your team this week' },
+    { name: 'Pat Kim', what: 'F4: One step for your #1 team gap' },
+  ]);
+  assert.equal(d.emailsWaiting, 2);
+  // The personal numbers are untouched by any of it.
+  assert.deepEqual(d.touchesDone.map((l) => l.what), ['Personal welcome']);
+  assert.deepEqual([d.dueNotDone.length, d.olderOverdue], [0, 0]);
+  const on = buildDailyEmail(d, SITE);
+  assert.equal(on.subject, 'BL daily: Tue, Jan 12 · 0 new leads · all touches done');
+  assert.match(on.text, /AUTOMATIC EMAILS SENT \(2\)\n- Ana Lopez: F1: One strategy to try with your team this week\n- Pat Kim: F4: One step for your #1 team gap\n- 2 emails waiting\. Held or not sent yet: see the Follow-Up List\.\n/);
+  assert.ok(on.html.includes('<li>Pat Kim: F4: One step for your #1 team gap</li>'));
+
+  // Switched off, or a setting missing: the report says so in plain words, with how many are waiting.
+  const off = buildDailyEmail(computeDaily(input({ followups: followups.filter((r) => r.status !== 'sent'), autoEmails: { on: false, why: 'switched off' } }), '2027-01-12'), SITE);
+  assert.match(off.text, /AUTOMATIC EMAILS SENT \(0\)\n- 2 emails waiting\. Automatic emails are not going out: switched off\.\n/);
+  const noAddress = buildDailyEmail(computeDaily(input({ autoEmails: { on: false, why: 'no mailing address set' } }), '2027-01-12'), SITE);
+  assert.match(noAddress.text, /AUTOMATIC EMAILS SENT \(0\)\nAutomatic emails are not going out: no mailing address set\.\n/);
+
+  const w = computeWeekly(input({ followups }), '2027-01-18');
+  assert.deepEqual(w.emailsSent, [
+    { what: 'F1: One strategy to try with your team this week', count: 2 },
+    { what: 'F4: One step for your #1 team gap', count: 1 },
+    { what: 'F10: The first step is a conversation', count: 1 },
+  ]);
+  assert.deepEqual(w.done.map((l) => l.what), ['Personal welcome']);
+  assert.deepEqual([w.dueThisWeek.length, w.overdue.length], [0, 0]);
+  const weekly = buildWeeklyEmail(w, SITE);
+  assert.match(weekly.text, /AUTOMATIC EMAILS SENT LAST WEEK \(4\)\n- F1: One strategy to try with your team this week: 2\n- F4: One step for your #1 team gap: 1\n- F10: The first step is a conversation: 1\n/);
+  const weeklyOff = buildWeeklyEmail(computeWeekly(input({ autoEmails: { on: false, why: 'switched off' } }), '2027-01-18'), SITE);
+  assert.match(weeklyOff.text, /AUTOMATIC EMAILS SENT LAST WEEK \(0\)\n- Automatic emails are not going out: switched off\.\n/);
+  // Names and step names only, as everywhere in the reports.
+  for (const m of [on, off, weekly, weeklyOff]) assert.doesNotMatch(`${m.subject}\n${m.text}\n${m.html}`, /@|—|FOLLOWUP|BL_/);
+});
+
 test('scrub leaves names, dates and money alone', () => {
   for (const s of ['Ana Lopez: Personal welcome (Tue, Jan 12), Brett', 'Upgrade call set for 2027-01-20', '3 payments, $1,234,567.50', 'Acme 2027 retreat, 250 people', 'Order 12345678']) assert.equal(scrub(s), s);
   assert.equal(scrub('write to Dana.Reyes+x@acme.co.uk today'), 'write to [email] today');
@@ -154,7 +206,8 @@ test('weekly maths + email: leads by source, done, this week, overdue, upgrades,
   assert.match(m.text, /PAYMENTS LAST WEEK\n- 1 payment, \$49/);
   assert.match(m.text, /Ana Lopez: The Master's Edge Program: Call set for 2027-01-19/);
   assert.match(m.html, /\/hub\/upgrades/);
-  assert.doesNotMatch(m.text + m.html, /Lab|GoHighLevel|GHL|recurring|Manny|TSAI|Total Success|FOLLOWUPS|emails? sent|—|@/i);
+  assert.doesNotMatch(m.text + m.html, /Lab|GoHighLevel|GHL|recurring|Manny|TSAI|Total Success|FOLLOWUPS|—|@/i);
+  assert.match(m.text, /AUTOMATIC EMAILS SENT LAST WEEK \(0\)\nNone sent\.\n/);
 });
 
 function runDeps(over: Partial<RunDeps> = {}) {

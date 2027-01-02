@@ -8,8 +8,7 @@
 //    not be saved at intake is never forgotten. Twenty is only read.
 // 2. Automatic follow-up emails (F1 to F12) that are due: at most 40 a run.
 //    OFF until BL_FOLLOWUP_EMAILS=on and BL_MAILING_ADDRESS is set in Vercel;
-//    fails closed (src/lib/followup-send.ts). Before the reports, so they count
-//    what went out this morning.
+//    fails closed (src/lib/followup-send.ts).
 // 3. Reports: the daily report (Tue–Sat, about the day before) and, on Mondays,
 //    the weekly report to Brett. OFF until BL_REPORTS=on in Vercel;
 //    bl_report_sends stops a second send of the same report.

@@ -8,6 +8,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { T, payerEmailReady } from './budget-db';
 import { sendBudgetEmail } from './budget-email';
 import { CT, loadClientData, must } from './client-db';
+import { followupEmailStatus } from './followup-send-live';
 import {
   DEFAULT_BL_REPORT_TO, buildDailyEmail, buildWeeklyEmail, computeDaily, computeWeekly, weekRanges,
   type ReportInput, type ReportPayment, type RunDeps,
@@ -30,7 +31,8 @@ async function input(db: SupabaseClient, from: string, to: string): Promise<Repo
   for (const a of all.academy) names.set(a.email, a.name);
   for (const u of all.upgrades) if (u.name) names.set(u.email, u.name);
   for (const p of all.payments) if (p.payer_email && p.payer && !names.has(p.payer_email)) names.set(p.payer_email, p.payer);
-  return { followups: all.followups, payments, upgrades: all.upgrades, names };
+  const { on, why } = followupEmailStatus();
+  return { followups: all.followups, payments, upgrades: all.upgrades, names, autoEmails: { on, why } };
 }
 
 export async function dailyEmail(db: SupabaseClient, date: string) {

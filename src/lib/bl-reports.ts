@@ -4,17 +4,18 @@
 // Ported from TSAI-Site lib/tsai-reports.ts. Emailed to Brett only by
 // /api/cron/client-system (14:30 UTC, about 7:30 AM Utah in winter):
 //   daily   Tuesday to Saturday mornings, about the day before: new leads,
-//           personal touches done and not done, calls booked, upgrade steps,
-//           payments.
-//   weekly  Monday mornings: last week, this week's touches, overdue, upgrade
-//           invitations, payments.
+//           automatic emails sent and waiting, personal touches done and not
+//           done, calls booked, upgrade steps, payments.
+//   weekly  Monday mornings: last week (with the automatic emails sent), this
+//           week's touches, overdue, upgrade invitations, payments.
 // Off until BL_REPORTS=on. Pure: data comes in, numbers and email text come
 // out (scripts/bl-reports-unit-test.ts). Privacy: names, where they came from
 // and step names only (no email addresses or phone numbers).
 //==============================================================================
 
 import { NOT_COUNTED_KEY, weekday } from './budget.ts';
-import { OUTCOMES, isStartSkip, STEPS, addDays, isOpen, personName, sourceWords, type FollowupRow } from './followups.ts';
+import { OUTCOMES, isEmailStep, isStartSkip, STEPS, addDays, isOpen, personName, sourceWords, type FollowupRow } from './followups.ts';
+import { emailNumber, emailSubject } from './followup-emails.ts';
 import { OFFERS, isOpenInvite, stageText, type UpgradeRow } from './upgrades.ts';
 
 export const DEFAULT_BL_REPORT_TO = 'brett@brettlechtenberg.com';
@@ -46,6 +47,8 @@ export interface ReportInput {
   upgrades: UpgradeRow[];
   /** For names of people known only from payments or the Academy. */
   names: Map<string, string>;
+  /** Whether the automatic follow-up emails are going out, and if not, why in a few plain words. */
+  autoEmails: { on: boolean; why: string | null };
 }
 
 //------------------------------------------------------------------------------
@@ -55,6 +58,11 @@ export interface Line { name: string; what: string; by?: string | null; on?: str
 export interface DailyData {
   date: string;
   newLeads: Line[];
+  autoEmails: { on: boolean; why: string | null };
+  /** Automatic emails that went out that day. */
+  emailsSent: Line[];
+  /** Automatic emails due by that day and still not sent. */
+  emailsWaiting: number;
   touchesDone: Line[];
   dueNotDone: Line[];
   olderOverdue: number;
@@ -66,6 +74,9 @@ export interface WeeklyData {
   monday: string;
   newLeads: number;
   bySource: { source: string; count: number }[];
+  autoEmails: { on: boolean; why: string | null };
+  /** Automatic emails sent last week, counted by email (F1 to F12). */
+  emailsSent: { what: string; count: number }[];
   done: Line[];
   callsBooked: Line[];
   dueThisWeek: Line[];
@@ -87,6 +98,9 @@ const nameOf = (email: string, input: ReportInput, fu?: FollowupRow, payer?: str
 // Never the address itself: a person saved without a name shows as the part before the @.
 const upName = (u: Pick<UpgradeRow, 'name' | 'email'>) => u.name ?? u.email.split('@')[0];
 const stepTitle = (r: FollowupRow) => STEPS[r.step_key]?.title ?? r.step_key;
+// "F1: One strategy to try with your team this week"
+const emailTitle = (r: FollowupRow) => (isEmailStep(r.step_key) ? `${emailNumber(r.step_key)}: ${emailSubject(r.step_key)}` : stepTitle(r));
+const emailSent = (r: FollowupRow) => r.channel === 'email' && r.status === 'sent';
 const counted = (p: ReportPayment) => !p.voided_at && p.line_key !== NOT_COUNTED_KEY;
 const byHuman = (r: FollowupRow) => Boolean(r.done_by) && r.done_by !== 'System' && !isStartSkip(r);
 
@@ -95,6 +109,8 @@ export function computeDaily(input: ReportInput, date: string): DailyData {
   const first = firstLeadOn(fus);
   const newLeads = [...first.values()].filter((r) => r.lead_on === date)
     .map((r) => ({ name: personName(r), what: sourceWords(r.form_id).label }));
+  const emailsSent = fus.filter((r) => emailSent(r) && r.done_on === date).map((r) => ({ name: personName(r), what: emailTitle(r) }));
+  const emailsWaiting = fus.filter((r) => r.channel === 'email' && (r.status === 'pending' || r.status === 'failed') && r.due_on <= date).length;
   const touchesDone = fus.filter((r) => r.channel === 'personal' && (r.status === 'done' || r.status === 'skipped') && r.done_on === date && byHuman(r))
     .map((r) => ({ name: personName(r), what: `${stepTitle(r)}${r.status === 'skipped' ? ' (skipped)' : r.outcome && r.outcome in OUTCOMES ? `: ${OUTCOMES[r.outcome as keyof typeof OUTCOMES]}` : ''}`, by: r.done_by }));
   const openPersonal = fus.filter((r) => r.channel === 'personal' && isOpen(r.status));
@@ -109,7 +125,7 @@ export function computeDaily(input: ReportInput, date: string): DailyData {
     .map((h) => ({ name: upName(u), what: `${OFFERS[u.offer] ?? u.offer}: ${h.step.replace(/_/g, ' ')}`, by: h.by })));
   const pays = input.payments.filter((p) => p.paid_on === date && counted(p));
   return {
-    date, newLeads, touchesDone, dueNotDone, olderOverdue, callsBooked, upgradeSteps,
+    date, newLeads, autoEmails: input.autoEmails, emailsSent, emailsWaiting, touchesDone, dueNotDone, olderOverdue, callsBooked, upgradeSteps,
     payments: {
       count: pays.filter((p) => p.amount_cents > 0).length,
       totalCents: pays.reduce((s, p) => s + p.amount_cents, 0),
@@ -142,10 +158,18 @@ export function computeWeekly(input: ReportInput, monday: string): WeeklyData {
     overdueBy.set(r.email, o);
   }
   const pays = input.payments.filter((p) => inLast(p.paid_on) && counted(p));
+  const sentBy = new Map<string, { what: string; count: number; n: number }>();
+  for (const r of fus.filter((x) => emailSent(x) && inLast(x.done_on))) {
+    const cur = sentBy.get(r.step_key) ?? { what: emailTitle(r), count: 0, n: isEmailStep(r.step_key) ? Number(emailNumber(r.step_key).slice(1)) : 99 };
+    cur.count++;
+    sentBy.set(r.step_key, cur);
+  }
   return {
     monday,
     newLeads: leads.length,
     bySource: [...src.entries()].map(([source, count]) => ({ source, count })).sort((a, b) => b.count - a.count),
+    autoEmails: input.autoEmails,
+    emailsSent: [...sentBy.values()].sort((a, b) => a.n - b.n).map(({ what, count }) => ({ what, count })),
     done,
     callsBooked: [
       ...fus.filter((r) => r.outcome === 'booked_call' && inLast(r.done_on)).map((r) => ({ name: personName(r), what: 'Booked a call', by: r.done_by })),
@@ -195,6 +219,8 @@ function render(subject: string, intro: string, sections: Section[], links: { la
   return { subject, text, html };
 }
 
+const notGoing = (a: { on: boolean; why: string | null }) => `Automatic emails are not going out: ${a.why ?? 'switched off'}.`;
+
 export const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : /(ch|sh|s|x)$/.test(w) ? 'es' : 's'}`;
 
 export function buildDailyEmail(d: DailyData, site: string) {
@@ -203,6 +229,14 @@ export function buildDailyEmail(d: DailyData, site: string) {
   const intro = `Good morning Brett. Here is ${fmtDay(d.date, true)} on brettlechtenberg.com.`;
   const sections: Section[] = [
     { title: `New leads (${d.newLeads.length})`, lines: d.newLeads.map(lineText), empty: 'No new leads.' },
+    {
+      title: `Automatic emails sent (${d.emailsSent.length})`, tone: d.emailsWaiting ? 'warn' : undefined,
+      lines: [
+        ...d.emailsSent.map(lineText),
+        ...(d.emailsWaiting ? [`${plural(d.emailsWaiting, 'email')} waiting. ${d.autoEmails.on ? 'Held or not sent yet: see the Follow-Up List.' : notGoing(d.autoEmails)}`] : []),
+      ],
+      empty: d.autoEmails.on ? 'None sent.' : notGoing(d.autoEmails),
+    },
     { title: `Personal touches done (${d.touchesDone.length})`, lines: d.touchesDone.map(lineText), empty: 'None marked done.', tone: 'good' },
     {
       title: `Due and not done (${d.dueNotDone.length}${d.olderOverdue ? ` + ${d.olderOverdue} older` : ''})`, tone: todo ? 'warn' : undefined,
@@ -226,10 +260,16 @@ export function buildDailyEmail(d: DailyData, site: string) {
 export function buildWeeklyEmail(w: WeeklyData, site: string) {
   const { last } = weekRanges(w.monday);
   const overdue = w.overdue.reduce((s, o) => s + o.count, 0);
+  const emailsSent = w.emailsSent.reduce((s, e) => s + e.count, 0);
   const subject = `BL weekly: ${plural(w.newLeads, 'new lead')} last week · ${plural(w.dueThisWeek.length, 'touch')} this week${overdue ? ` · ${overdue} overdue` : ''}`;
   const intro = `Good morning Brett. Last week (${fmtDay(last.from)} to ${fmtDay(last.to)}) and this week on brettlechtenberg.com.`;
   const sections: Section[] = [
     { title: `New leads last week (${w.newLeads})`, lines: w.bySource.map((s) => `${s.source}: ${s.count}`), empty: 'No new leads.' },
+    {
+      title: `Automatic emails sent last week (${emailsSent})`,
+      lines: [...w.emailsSent.map((e) => `${e.what}: ${e.count}`), ...(w.autoEmails.on ? [] : [notGoing(w.autoEmails)])],
+      empty: 'None sent.',
+    },
     { title: `Done last week (${w.done.length})`, lines: w.done.map(lineText), empty: 'Nothing marked done last week.', tone: 'good' },
     { title: `Calls booked last week (${w.callsBooked.length})`, lines: w.callsBooked.map(lineText), empty: 'None marked.' },
     { title: `This week: personal touches (${w.dueThisWeek.length})`, lines: w.dueThisWeek.map(lineText), empty: 'None scheduled.' },
