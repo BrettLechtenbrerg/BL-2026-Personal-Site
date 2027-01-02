@@ -4,7 +4,7 @@
 
 > **1 Jan 2027: Phase 2 is BUILT and LIVE as "Part B, Stage 1" of the Edge cutover plan** (plan `~/.gg/plans/bl-off-ghl-part-b.md`,
 > approved by Brett). All five forms file in Twenty through `/api/lead`, and since Brett's yes that evening the site sends
-> the form emails itself (`docs/crm/LEAD-EMAILS-FOR-BRETT.md`); only the Master's Edge application still goes to GoHighLevel. The state, what is next and what is open are in the first block of the repo's
+> the form emails itself (`docs/crm/LEAD-EMAILS-FOR-BRETT.md`); only the Master's Edge application still goes to GoHighLevel. Stages 2 (booking link) and 3 (client system in the hub, reports on) are live too; Stage 4 (twelve automatic follow-up emails) is live but switched off until Brett gives a mailing address. The state, what is next and what is open are in the first block of the repo's
 > `NEXT_SESSION.md`. The "NEXT" and "Decisions open" parts of the prompt below are out of date (decided 1 Jan 2027, see
 > `DECISIONS.md`): no Turnstile, no Cal.com, Twenty's standard stages.
 
