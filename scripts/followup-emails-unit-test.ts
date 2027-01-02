@@ -10,8 +10,8 @@ import { BOOKING_URL, GAP_STEPS, emailNumber, emailSubject, followupEmail, gapFr
 import { EMAIL_LATE_DAYS, STEPS, STOPPABLE, stopPatch, addDays, buildSchedule, emailStepsFor, isEmailStep, type EmailStepKey, type FollowupRow, type StepKey } from '../src/lib/followups.ts';
 import { applyEmail, bookBrettEmail, ebookEmail, quizEmail, type Lead } from '../src/lib/lead.ts';
 import {
-  ALSO_SKIPPED, APPLICATION_EMAILS_FROM, MAX_ATTEMPTS, MAX_EMAILS_PER_RUN, SETUP_WORDS, decideEmail, emailFooter, emailSetup, followupIdempotencyKey, hubMessageIdFor, runFollowupEmails,
-  type Consent, type HubLogRow, type OutgoingFollowup, type PersonRow, type SendDeps,
+  ALSO_SKIPPED, APPLICATION_EMAILS_FROM, MAX_ATTEMPTS, MAX_EMAILS_PER_RUN, NO_ADDRESS_WORDS, PREVIEW_UNSUBSCRIBE_URL, SETUP_WORDS, decideEmail, emailFooter, emailSetup, followupIdempotencyKey, hubMessageIdFor, runFollowupEmails,
+  previewEmail, type Consent, type HubLogRow, type OutgoingFollowup, type PersonRow, type SendDeps,
 } from '../src/lib/followup-send.ts';
 import { BRETT_EMAIL, LEAD_FORMS, QUIZ_GAPS, type QuizGapId } from '../src/content/lead-forms.ts';
 
@@ -839,6 +839,58 @@ test('the four approved instant emails (all six quiz results) are byte for byte 
   assert.equal(out.length, 9);
   // sha256 of these nine emails (subject, text, HTML) at commit 847a083, the last one before compose() was touched.
   assert.equal(createHash('sha256').update(JSON.stringify(out)).digest('hex'), '0ee2a9cd1f3a50ab8e8c77c121379a670b8e4659082587d1ae240b1f0421f5a1');
+});
+
+//------------------------------------------------------------------------------
+// The preview (/api/hub/followup-emails): the email as it would go, never sent
+//------------------------------------------------------------------------------
+test('the preview: every email by its number, with a sample footer; a placeholder unsubscribe link, never a person\'s own', () => {
+  for (const d of docEmails()) {
+    for (const step of [d.number, d.number.toLowerCase(), ` ${d.number} `]) {
+      const p = previewEmail({ step, first: d.name, mailingAddress: ADDRESS });
+      assert.ok(p.ok, step);
+      if (!p.ok) continue;
+      const mail = built(d);
+      assert.deepEqual([p.step, p.stepKey, p.day, p.subject], [d.number, stepOf(d.number), d.day, d.subject]);
+      assert.equal(p.text, `${mail.text}\n\n--\nBrett Lechtenberg\n${ADDRESS}\nUnsubscribe: ${PREVIEW_UNSUBSCRIBE_URL}`);
+      assert.ok(p.html.startsWith(mail.html) && p.html.includes(`<a href="${PREVIEW_UNSUBSCRIBE_URL}"`) && p.html.includes(ADDRESS));
+    }
+  }
+  assert.equal(PREVIEW_UNSUBSCRIBE_URL, 'https://www.brettlechtenberg.com/api/unsubscribe?token=preview-only');
+  // No address set: the words say so, in the text and the HTML; nothing is made up.
+  for (const mailingAddress of [undefined, '', '  ']) {
+    const p = previewEmail({ step: 'F1', mailingAddress });
+    assert.ok(p.ok && p.text.includes(`\nBrett Lechtenberg\n${NO_ADDRESS_WORDS}\nUnsubscribe: `) && p.html.includes(`<br>${NO_ADDRESS_WORDS}<br>`));
+  }
+  assert.equal(NO_ADDRESS_WORDS, '[mailing address not set]');
+  // The sample name, and what no first name looks like.
+  const named = previewEmail({ step: 'F6', first: 'Dana' });
+  assert.ok(named.ok && named.text.startsWith('Hi Dana,\n'));
+  const sample = previewEmail({ step: 'F6' });
+  assert.ok(sample.ok && sample.text.startsWith('Hi Alex,\n'));
+  const nameless = previewEmail({ step: 'F6', first: '' });
+  assert.ok(nameless.ok && nameless.text.startsWith('Hi there,\n'));
+  const nasty = previewEmail({ step: 'F6', first: '<script>alert(1)</script>' });
+  assert.ok(nasty.ok && !nasty.html.includes('<script>') && nasty.html.includes('&lt;script&gt;'));
+  // F4 and F5 by quiz gap; the Vision Gap when none is named.
+  for (const gap of GAP_IDS) {
+    const p = previewEmail({ step: 'F4', gap, first: 'Pat' });
+    assert.ok(p.ok && p.gap === gap && p.text.includes(`your #1 gap: ${gapName(gap)}.`) && p.text.includes(GAP_STEPS[gap]), gap);
+    const five = previewEmail({ step: 'F5', gap });
+    assert.ok(five.ok && five.text.includes(`The quiz named your #1 gap: ${gapName(gap)}.`), gap);
+  }
+  const plain = previewEmail({ step: 'F4' });
+  assert.ok(plain.ok && plain.gap === 'gap-vision');
+  const other = previewEmail({ step: 'F1', gap: 'gap-hiring' });
+  assert.ok(other.ok && other.gap === null);
+  // Anything else is refused with a plain sentence.
+  for (const step of [null, '', 'F0', 'F13', 'f1-ebook-day3', 'day1-welcome', '1']) assert.deepEqual(previewEmail({ step }), { ok: false, error: 'Pick an email with ?step=F1 up to ?step=F12.' }, String(step));
+  const bad = previewEmail({ step: 'F4', gap: 'gap-nope' });
+  assert.ok(!bad.ok && /Unknown quiz gap/.test(bad.error) && bad.error.includes('gap-vision'));
+  // The route: behind the hub login, and it never sends or touches the database.
+  const route = read('../src/app/api/hub/followup-emails/route.ts');
+  assert.match(route, /export async function GET\(request: Request\) \{\n  const denied = await requireHubSession\(\);\n  if \(denied\) return denied;/);
+  assert.doesNotMatch(route, /sendEmail|runFollowupEmails|getServiceSupabase|unsubscribeToken|export async function (POST|PUT|PATCH|DELETE)/);
 });
 
 //------------------------------------------------------------------------------

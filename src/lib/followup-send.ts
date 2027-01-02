@@ -21,10 +21,10 @@
 //==============================================================================
 
 import { createHash } from 'node:crypto';
-import { LEAD_FORMS } from '../content/lead-forms.ts';
+import { LEAD_FORMS, QUIZ_GAPS, SITE } from '../content/lead-forms.ts';
 import { esc, isTestEmail } from './lead.ts';
-import { EMAIL_LATE_DAYS, FRESH_START, daysBetween, isEmailStep, type EmailStepKey, type FollowupRow } from './followups.ts';
-import { followupEmail, gapFromDetail, needsQuizGap } from './followup-emails.ts';
+import { EMAIL_LATE_DAYS, FRESH_START, STEPS, daysBetween, isEmailStep, type EmailStepKey, type FollowupRow, type StepKey } from './followups.ts';
+import { emailNumber, followupEmail, gapFromDetail, needsQuizGap } from './followup-emails.ts';
 
 export const MAX_EMAILS_PER_RUN = 40;
 /** A send that failed is tried again on later runs, up to this many tries in all. */
@@ -122,6 +122,30 @@ export function emailFooter(unsubscribeUrl: string, mailingAddress: string) {
     `\n<div style="font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.5;color:#6b7280;max-width:560px;margin-top:28px;padding-top:14px;border-top:1px solid #e5e7eb">` +
     `Brett Lechtenberg<br>${esc(mailingAddress)}<br><a href="${esc(unsubscribeUrl)}" style="color:#6b7280">Unsubscribe</a></div>`;
   return { text, html };
+}
+
+//------------------------------------------------------------------------------
+// Preview (the hub's /api/hub/followup-emails): the email as it would go, never sent
+//------------------------------------------------------------------------------
+/** Not a real token: the unsubscribe page answers "that link isn't valid". */
+export const PREVIEW_UNSUBSCRIBE_URL = `${SITE}/api/unsubscribe?token=preview-only`;
+export const NO_ADDRESS_WORDS = '[mailing address not set]';
+
+export type Preview =
+  | { ok: true; step: string; stepKey: EmailStepKey; day: number; gap: string | null; subject: string; text: string; html: string }
+  | { ok: false; error: string };
+
+/** `step` is F1 to F12; `gap` (a quiz gap id) only matters for F4 and F5; `first` is the sample first name. */
+export function previewEmail(q: { step: string | null; gap?: string | null; first?: string | null; mailingAddress?: string }): Preview {
+  const number = (q.step ?? '').trim().toUpperCase();
+  const stepKey = (Object.keys(STEPS) as StepKey[]).filter(isEmailStep).find((k) => emailNumber(k) === number);
+  if (!stepKey) return { ok: false, error: 'Pick an email with ?step=F1 up to ?step=F12.' };
+  const gap = needsQuizGap(stepKey) ? (q.gap ?? 'gap-vision') : null;
+  if (gap !== null && !Object.hasOwn(QUIZ_GAPS, gap)) return { ok: false, error: `Unknown quiz gap. Use one of: ${Object.keys(QUIZ_GAPS).join(', ')}.` };
+  const first = q.first == null ? 'Alex' : q.first.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 60);
+  const mail = followupEmail({ step_key: stepKey, first_name: first, detail: gap ? `Quiz: ${QUIZ_GAPS[gap as keyof typeof QUIZ_GAPS].label}` : null });
+  const foot = emailFooter(PREVIEW_UNSUBSCRIBE_URL, oneLine(q.mailingAddress) || NO_ADDRESS_WORDS);
+  return { ok: true, step: number, stepKey, day: STEPS[stepKey].day, gap, subject: mail.subject, text: mail.text + foot.text, html: mail.html + foot.html };
 }
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
