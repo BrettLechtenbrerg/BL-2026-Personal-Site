@@ -16,7 +16,7 @@ export const JOURNEY_SINCE_DEFAULT = FOLLOWUPS_START;
 /** The 7 steps and their points (total 100). Change a number here and the score follows. */
 export const JOURNEY_STEPS = [
   { num: 1, key: 'first_contact', title: 'First contact', worth: 10, description: 'Came in through a form, a payment or the Academy.' },
-  { num: 2, key: 'followups', title: 'Follow-ups', worth: 15, description: 'The Follow-Up List touches due so far that are done.' },
+  { num: 2, key: 'followups', title: 'Follow-ups', worth: 15, description: 'The personal Follow-Up List touches due so far that are done.' },
   { num: 3, key: 'call', title: 'Call', worth: 20, description: 'A call booked with Brett (marked on a follow-up or an upgrade invitation).' },
   { num: 4, key: 'first_purchase', title: 'First purchase', worth: 20, description: 'A first payment linked to them (Stripe email, or linked by hand on the Budget page).' },
   { num: 5, key: 'engaged', title: 'Engaged', worth: 10, description: 'Has a paid Academy course, or two or more payments.' },
@@ -141,8 +141,9 @@ export function personJourney(
   const business = fus.find((f) => f.business)?.business ?? null;
   const source = first ? sourceWords(first.form_id).label : pays.length ? 'Payment' : academy ? 'Academy' : ups.length ? 'Upgrade invitation' : 'Unknown';
 
-  // Step 2: follow-ups due so far. Touches the system skipped when the schedule was made don't count either way.
-  const due = fus.filter((f) => f.due_on <= todayYmd && !isStartSkip(f));
+  // Step 2: personal touches due so far (the automatic emails are the site's job, so they never count for or against anyone).
+  // Touches the system skipped when the schedule was made don't count either way.
+  const due = fus.filter((f) => f.channel === 'personal' && f.due_on <= todayYmd && !isStartSkip(f));
   const finished = due.filter((f) => ['sent', 'done', 'skipped', 'stopped'].includes(f.status));
   const overdue = fus.filter((f) => f.channel === 'personal' && (f.status === 'pending' || f.status === 'failed') && f.due_on < todayYmd);
   const fuFrac = due.length ? finished.length / due.length : 0;
@@ -192,7 +193,7 @@ export function personJourney(
     if (!openUp.call_on && !openUp.call_held_on) needsAction.push('Upgrade invitation: set the call');
     else if (openUp.call_held_on && !openUp.proposal_on) needsAction.push('Upgrade invitation: send the proposal');
   }
-  const nextTouch = fus.find((f) => (f.status === 'pending' || f.status === 'failed') && f.due_on >= todayYmd);
+  const nextTouch = fus.find((f) => f.channel === 'personal' && (f.status === 'pending' || f.status === 'failed') && f.due_on >= todayYmd);
   const todo = steps.find((s) => s.state !== 'done');
   const nextStep = needsAction[0]
     ?? (nextTouch ? `${STEPS[nextTouch.step_key]?.title ?? nextTouch.step_key} on ${nextTouch.due_on}`

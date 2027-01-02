@@ -40,6 +40,35 @@ test('a brand-new lead: first contact only, next step is the first touch', () =>
   assert.equal(j.nextStep, 'Personal welcome on 2027-01-21');
 });
 
+test('follow-ups: personal touches only, so automatic emails never raise or lower anyone\'s score', () => {
+  const touches = [
+    fu({ step_key: 'day1-welcome', due_on: '2027-01-11', status: 'done', done_on: '2027-01-11' }),
+    fu({ step_key: 'day14-checkin', due_on: '2027-01-24', status: 'pending' }),
+  ];
+  const mail = (o: Partial<FollowupRow>) => fu({ channel: 'email', step_key: 'f1-ebook-day3', due_on: '2027-01-13', ...o });
+  const alone = person({ followups: touches });
+  assert.equal(step(alone, 'followups').earned, 15);
+  // Emails that are due and waiting (the switch is off), failed, sent, skipped or stopped: the same score, detail and next step.
+  for (const status of ['pending', 'failed', 'sending', 'sent', 'skipped', 'stopped'] as const) {
+    const j = person({ followups: [...touches, mail({ status }), mail({ step_key: 'f2-ebook-day10', due_on: '2027-01-20', status })] });
+    assert.equal(step(j, 'followups').earned, 15, status);
+    assert.equal(step(j, 'followups').detail, '1 of 1 due done', status);
+    assert.equal(j.score, alone.score, status);
+    assert.equal(j.overdue, 0, status);
+    assert.deepEqual(j.needsAction, [], status);
+    assert.equal(j.nextStep, 'Personal check-in on 2027-01-24', status);
+    // They still show in the person's history.
+    assert.equal(j.followups.filter((f) => f.channel === 'email').length, 2, status);
+  }
+  // A sent email does not make up for a personal touch that was not done.
+  const behind = person({ followups: [fu({ step_key: 'day1-welcome', due_on: '2027-01-11', status: 'pending' }), mail({ status: 'sent' })] });
+  assert.equal(step(behind, 'followups').earned, 0);
+  assert.equal(step(behind, 'followups').detail, '0 of 1 due done, 1 overdue');
+  // Only emails so far (a workbook lead before day 14): nothing of Brett's is due yet.
+  const only = person({ followups: [mail({ form_id: 'workbook', step_key: 'f11-workbook-day3', status: 'pending' }), fu({ form_id: 'workbook', step_key: 'day14-checkin', due_on: '2027-01-24' })] });
+  assert.equal(step(only, 'followups').detail, 'None due yet');
+});
+
 test('follow-ups: part points for what is done; overdue shows as needs action; system skips ignored', () => {
   const j = person({ followups: [
     fu({ step_key: 'day1-welcome', due_on: '2027-01-11', status: 'done', done_on: '2027-01-11' }),
