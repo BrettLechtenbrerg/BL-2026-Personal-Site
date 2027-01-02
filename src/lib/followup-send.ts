@@ -185,7 +185,7 @@ export interface SendDeps {
   /** Email rows due today or earlier that are pending, failed or sending. */
   listDue: () => Promise<FollowupRow[]>;
   /** Every Follow-Up List row of these people. */
-  rowsFor: (emails: string[]) => Promise<PersonRow[] & { email: string }[]>;
+  rowsFor: (emails: string[]) => Promise<(PersonRow & { email: string })[]>;
   /** pending or failed -> sending, only if the row is still as it was read. false = someone else has it. */
   claim: (row: FollowupRow) => Promise<boolean>;
   save: (id: string, patch: Record<string, unknown>) => Promise<void>;
@@ -216,6 +216,15 @@ function linkFor(deps: Pick<SendDeps, 'unsubscribeUrl'>, personId: string): stri
   const url = deps.unsubscribeUrl(personId);
   if (!/^https:\/\/\S+$/.test(url)) throw new Error('unsubscribe link is not a web address');
   return url;
+}
+
+async function lookUp(deps: Pick<SendDeps, 'consent'>, personId: string): Promise<Consent> {
+  try {
+    const answer = await deps.consent(personId);
+    return answer === 'yes' || answer === 'no' || answer === 'unsubscribed' ? answer : 'unknown';
+  } catch {
+    return 'unknown';
+  }
 }
 
 export async function runFollowupEmails(deps: SendDeps): Promise<RunSummary> {
@@ -258,10 +267,10 @@ export async function runFollowupEmails(deps: SendDeps): Promise<RunSummary> {
         continue;
       }
       const full = tries >= MAX_EMAILS_PER_RUN;
-      const late = !full && Boolean(deps.outOfTime?.());
+      const noTime = !full && Boolean(deps.outOfTime?.());
       let consent: Consent = 'unknown';
-      if (row.person_id && !full && !late) {
-        if (!consents.has(row.person_id)) consents.set(row.person_id, await deps.consent(row.person_id).catch((): Consent => 'unknown'));
+      if (row.person_id && !full && !noTime) {
+        if (!consents.has(row.person_id)) consents.set(row.person_id, await lookUp(deps, row.person_id));
         consent = consents.get(row.person_id) ?? 'unknown';
       }
       const decision = decideEmail(row, people.get(row.email) ?? [], { todayYmd: deps.todayYmd, consent });
@@ -275,7 +284,7 @@ export async function runFollowupEmails(deps: SendDeps): Promise<RunSummary> {
         continue;
       }
       if (full) { hold(`held for the next run: the limit of ${MAX_EMAILS_PER_RUN} emails a run was reached`); continue; }
-      if (late) { hold('held for the next run: the job was close to its time limit'); continue; }
+      if (noTime) { hold('held for the next run: the job was close to its time limit'); continue; }
       if (decision.do === 'hold') { hold(decision.reason); continue; }
       if (!row.person_id) continue;
       if (forms[row.form_id]?.ghlCopy) {
