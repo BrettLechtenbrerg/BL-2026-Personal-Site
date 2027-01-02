@@ -466,8 +466,8 @@ export default function MastersEdgeProgramPage() {
                 </div>
               </div>
               <div className="price-talk" data-rise>
-                <p>Not sure yet? Book a free 15-minute conversation with Brett. No pitch. No pressure. Just a real discussion about whether this is the right fit.</p>
-                <Btn href={links.booking} external variant="glass">Book a 15-Minute Conversation</Btn>
+                <p>Not sure yet? Book a free 30-minute conversation with Brett. No pitch. No pressure. Just a real discussion about whether this is the right fit.</p>
+                <Btn href={links.booking} external variant="glass">Book a 30-Minute Conversation</Btn>
               </div>
             </div>
           </section>
