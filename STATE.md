@@ -589,7 +589,7 @@ About                   → /about
 - Lifetime Access to Program Materials
 
 ### GHL Integration (VERIFIED WORKING - April 19, 2026)
-- **Webhook URL:** `https://services.leadconnectorhq.com/hooks/OfcMDEmwDKM6qQZahiuf/webhook-trigger/035c7c0c-d9c7-47d5-ae85-4d0e6855d23e`
+- **Webhook URL:** (address removed 2 Jan 2027; GoHighLevel is no longer used)
 - **Workflow:** Master's Edge Nurture (Inbound Webhook trigger)
 - **Pipeline:** Master's Edge → New Lead stage
 - **Tags Applied:**

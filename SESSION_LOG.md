@@ -866,7 +866,7 @@ c3ac07b Add Amazon purchase links to book cards
 
 ### Key URLs
 - **eBook Download:** https://brettlechtenberg.com/books/how-to-build-a-rockstar-team.pdf
-- **GHL Webhook:** `https://services.leadconnectorhq.com/hooks/OfcMDEmwDKM6qQZahiuf/webhook-trigger/6b344d66-7b41-4533-a8e1-e747a3da3143`
+- **GHL Webhook:** (address removed 2 Jan 2027; GoHighLevel is no longer used)
 
 ### GHL Workflow Notes
 - Webhook sends test payload successfully
