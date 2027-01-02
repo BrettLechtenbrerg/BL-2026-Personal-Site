@@ -613,7 +613,7 @@ test('Follow-Up List: the CRM being down does not keep a lead off the list', asy
   assert.match(w.outbox.at(-1)!.text, /Your CRM: NOT saved[\s\S]*Follow-Up List: added/);
 });
 
-test('Follow-Up List: wired to the real store, a speaking inquiry becomes its two touches in bl_followups', async () => {
+test('Follow-Up List: wired to the real store, a speaking inquiry becomes its two touches and its two automatic emails in bl_followups', async () => {
   const posts: { url: string; rows: Row[] }[] = [];
   const db = (async (url: string, init?: RequestInit) => {
     const rows = JSON.parse(String(init?.body)) as Row[];
@@ -629,6 +629,8 @@ test('Follow-Up List: wired to the real store, a speaking inquiry becomes its tw
   assert.deepEqual(posts[0].rows.map((x) => [x.email, x.first_name, x.last_name, x.business, x.person_id, x.form_id, x.step_key, x.channel, x.lead_on, x.due_on]), [
     ['dana@acme.com', 'Dana', 'Reyes', 'Acme Corp', 'p1', 'book-brett', 'speaking-day1-reply', 'personal', '2027-01-04', '2027-01-05'],
     ['dana@acme.com', 'Dana', 'Reyes', 'Acme Corp', 'p1', 'book-brett', 'speaking-day7-checkin', 'personal', '2027-01-04', '2027-01-11'],
+    ['dana@acme.com', 'Dana', 'Reyes', 'Acme Corp', 'p1', 'book-brett', 'f6-speaking-day4', 'email', '2027-01-04', '2027-01-08'],
+    ['dana@acme.com', 'Dana', 'Reyes', 'Acme Corp', 'p1', 'book-brett', 'f7-speaking-day12', 'email', '2027-01-04', '2027-01-16'],
   ]);
   // The table is not there yet: the real store says so and the lead goes through untouched.
   const missing = world();
