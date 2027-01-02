@@ -36,7 +36,7 @@ export function liveFollowupEmailDeps(db: SupabaseClient, now = new Date(), budg
     batchId: randomUUID(),
     unsubscribeUrl,
     consent: emailConsentState,
-    outOfTime: () => Date.now() > deadline,
+    outOfTime: () => Date.now() >= deadline,
     listDue: async () =>
       must(await db.from(CT.followups).select(FOLLOWUP_COLS)
         .eq('channel', 'email').lte('due_on', todayYmd).in('status', ['pending', 'failed', 'sending'])
