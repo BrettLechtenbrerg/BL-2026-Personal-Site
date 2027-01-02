@@ -534,7 +534,7 @@ export default function SpeakingPage() {
                 <h2 id="kit-title" className="h2">Everything Your <em>Event Team</em> Needs</h2>
                 <p className="body-lg">
                   Planning an event is hard enough. Booking Brett is easy. The full media kit (speaker one-sheet, headshots, ready-to-read
-                  introductions, and AV requirements) is one click away, ready to share with your committee.
+                  introductions, and room setup) is one click away, ready to share with your committee.
                 </p>
                 <div><Btn href="/media-kit" variant="gold" size="lg">Get the Media Kit</Btn></div>
               </div>

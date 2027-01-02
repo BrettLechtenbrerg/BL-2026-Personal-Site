@@ -1075,7 +1075,10 @@ html:not(.js) .bl-h .acc-chev { display: none; }
 .bl-h .av-tick { display: grid; place-items: center; flex: none; width: calc(26px * var(--bl-k)); height: calc(26px * var(--bl-k)); margin-top: 1px; border-radius: 50%; color: var(--cran); background: rgb(155 27 48 / .08); }
 .bl-h .av-tick svg { width: calc(15px * var(--bl-k)); height: calc(15px * var(--bl-k)); }
 .bl-h .av-note { margin-block-start: calc(24px * var(--bl-k)); padding-block-start: calc(20px * var(--bl-k)); border-top: 1px solid var(--rule); font-size: calc(15px * var(--bl-k)); color: var(--ink-soft); }
-.bl-h .av-note b { color: var(--ink); }
+.bl-h .av-note p + p { margin-block-start: calc(10px * var(--bl-k)); }
+.bl-h .av-lede { color: var(--ink-soft); line-height: 1.6; }
+.bl-h .av-group { margin-block-start: calc(24px * var(--bl-k)); }
+.bl-h .av-group h3 { margin-block-end: calc(12px * var(--bl-k)); font-size: calc(19px * var(--bl-k)); font-weight: 700; color: var(--ink); }
 
 /* Blog */
 .bl-h .posts { display: grid; gap: calc(26px * var(--bl-k)); list-style: none; margin: 0; padding: 0; }

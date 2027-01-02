@@ -94,14 +94,19 @@ const talkLanes = [
   },
 ];
 
-const avRequirements = [
-  "Wireless clip-on microphone (preferred) or handheld",
-  "LCD projector and screen for presentations",
-  "HDMI connection for laptop (adapter provided if needed)",
-  "Confidence monitor or ability to see slides",
-  "Stage lighting appropriate for video recording",
-  "Small table for materials/water",
-  "Brett may bring a videographer or set up a camera to record the session for his own promotional use. Please let us know in advance if your organization has restrictions.",
+const roomSetup = [
+  {
+    title: "For a keynote",
+    items: [
+      "A clip-on microphone (a handheld works too)",
+      "A projector and screen",
+      "An HDMI connection for his laptop",
+    ],
+  },
+  {
+    title: "For a training or workshop, the same, plus",
+    items: ["A whiteboard or flip chart, with markers", "A small table for materials"],
+  },
 ];
 
 // Stage and event photos (Website-Fixes spec 3.8, Sep 27 2026; filled out 29 Dec 2026 with the rest of the
@@ -204,7 +209,7 @@ export default function MediaKitPage() {
             id="kit-title"
             eyebrow={<><Download className="eyebrow-ico" aria-hidden="true" />Media Kit</>}
             lines={["Event Planner", <em key="r">Resources</em>]}
-            lede={<>Everything you need to promote Brett&apos;s appearance at your event: biography, headshots, introductions, topics, and AV requirements.</>}
+            lede={<>Everything you need to promote Brett&apos;s appearance at your event: biography, headshots, introductions, topics, and room setup.</>}
             photo={{ src: "/heroes/media-kit-brett-smile4.jpg", alt: "Brett Lechtenberg smiling while speaking at USA Martial Arts in Phoenix", w: 1440, h: 1380, pos: "50% 30%", beside: true }}
             side="right"
           />
@@ -385,20 +390,27 @@ export default function MediaKitPage() {
             </div>
           </section>
 
-          {/* AV requirements */}
+          {/* Room setup */}
           <section className="sec sec-paper-2" aria-labelledby="av-title">
             <div className="rail">
-              <KitHead id="av-title" icon={Monitor}>AV &amp; Technical Requirements</KitHead>
+              <KitHead id="av-title" icon={Monitor}>What Brett May Need in the Room</KitHead>
               <div className="paper-card av-card is-calm" data-rise>
-                <ul className="av-list">
-                  {avRequirements.map((req) => (
-                    <li key={req}><span className="av-tick" aria-hidden="true"><Check /></span><span>{req}</span></li>
-                  ))}
-                </ul>
-                <p className="av-note">
-                  <b>Note:</b> Brett travels with his own presentation clicker and can adapt to most AV setups. For virtual events, he uses professional
-                  lighting and audio equipment from his studio.
-                </p>
+                <p className="av-lede">Depending on exactly what you&apos;re looking for, Brett may need a few simple things.</p>
+                {roomSetup.map((group) => (
+                  <div className="av-group" key={group.title}>
+                    <h3>{group.title}</h3>
+                    <ul className="av-list">
+                      {group.items.map((item) => (
+                        <li key={item}><span className="av-tick" aria-hidden="true"><Check /></span><span>{item}</span></li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+                <div className="av-note">
+                  <p>Brett brings his own clicker and can work with most setups, so just tell us what you already have.</p>
+                  <p>Brett sometimes records his sessions for his own promotional use. If your organization has rules about recording, please let us know.</p>
+                  <p>For virtual events, he uses professional lighting and audio equipment from his studio.</p>
+                </div>
               </div>
             </div>
           </section>
