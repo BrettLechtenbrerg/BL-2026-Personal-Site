@@ -22,6 +22,12 @@ A lead is put on the list the moment a form is sent (`captureLead` in `src/lib/l
 wired in `src/lib/lead-route.ts`). A problem here never blocks or fails a lead; test addresses are skipped. The
 notice Brett gets for a new lead has one more line ("Follow-Up List: added").
 
+**Alert on Brett's iPhone (2 Jan 2027):** a speaking request (`book-brett` only) also buzzes his phone through the
+Pushover app: name, organization, tentative date. Code: `src/lib/phone-alert.ts`, called from `captureLead`. Off until
+`PUSHOVER_APP_TOKEN` and `PUSHOVER_USER_KEY` are set in Vercel (Production); `bash ~/dev/daily-briefing/phone-alert-setup.sh`
+asks Brett for both, hidden. If it fails, the emails still go and the notice says "Alert on your phone: NOT sent".
+Planner replies in his inbox are watched from the iMac: `~/dev/daily-briefing/reply-watch.mjs`.
+
 Personal touches by form (days after the lead came in). The automatic emails on the same schedule are in the next
 section:
 

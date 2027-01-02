@@ -10,6 +10,7 @@ import {
   type FollowupLead, type FollowupResult, type Lead, type LeadDeps, type OutgoingEmail,
 } from '../src/lib/lead.ts';
 import { scheduleLead } from '../src/lib/followups-store.ts';
+import { sendPhoneAlert, type PhoneAlert } from '../src/lib/phone-alert.ts';
 import { BOOK_URL, BOOK_TITLE, BRETT_EMAIL, CONSENT_LINE, LEAD_FORMS, type LeadForm, type LeadFormId } from '../src/content/lead-forms.ts';
 import { spamReasonIn } from '../src/lib/spam-signals.ts';
 
@@ -585,4 +586,50 @@ test('the intake stays loadable by node --test, and the site hands it the Follow
   for (const file of ['src/lib/lead.ts', 'src/lib/followups.ts', 'src/lib/followups-store.ts', 'src/lib/followups-sweep.ts'])
     assert.ok(!/from\s+['"]@\//.test(read(file)), `${file} must not import from '@/'`);
   assert.match(read('src/lib/lead-route.ts'), /scheduleFollowups: \(l\) => scheduleLead\(l\)/);
+});
+
+//------------------------------------------------------------------------------
+// The alert on Brett's iPhone (Pushover, 2 Jan 2027)
+//------------------------------------------------------------------------------
+test('phone alert: a speaking request buzzes with name, organization and date; no other form does', async () => {
+  const sent: PhoneAlert[] = [];
+  const ok = async (a: PhoneAlert) => { sent.push(a); return { ok: true as const }; };
+  for (const [formId, body] of [['ebook', EBOOK], ['team-quiz', QUIZ], ['masters-edge-apply', APPLY], ['workbook', WORKBOOK]] as const)
+    assert.equal((await captureLead(lead(formId, body), { ...world().deps, sendPhoneAlert: ok })).phoneAlert, 'none', formId);
+  assert.equal(sent.length, 0);
+  const w = world();
+  const r = await captureLead(lead('book-brett', SPEAK), { ...w.deps, sendPhoneAlert: ok });
+  assert.equal(r.phoneAlert, 'sent');
+  assert.equal(sent[0].title, 'New speaking request');
+  assert.equal(sent[0].message, 'Dana Reyes, Acme Corp, 2027-05-14');
+  assert.ok(!/dana@acme\.com|555-0143/.test(JSON.stringify(sent[0])), 'no email address or phone number goes to the alert service');
+  assert.match(w.outbox.at(-1)!.text, /Alert on your phone: sent/);
+  await captureLead(lead('book-brett', { ...SPEAK, email: 'brett+edgetest-a@brettlechtenberg.com' }), { ...w.deps, sendPhoneAlert: ok });
+  assert.match(sent[1].title, /^\[TEST\] /);
+});
+
+test('phone alert: a failure never blocks the lead or its emails, and the notice says so', async () => {
+  for (const failing of [async () => ({ ok: false as const, error: 'Pushover answered 500' }), async () => { throw new Error('unreachable'); }]) {
+    const w = world({ forms: { 'book-brett': { emailOn: true } } });
+    const r = await captureLead(lead('book-brett', SPEAK), { ...w.deps, sendPhoneAlert: failing });
+    assert.deepEqual([r.ok, r.phoneAlert, r.visitorEmail, r.noticeSent], [true, 'failed', 'sent', true]);
+    assert.match(w.outbox.at(-1)!.text, /Alert on your phone: NOT sent \(/);
+  }
+  const w = world();
+  const off = await captureLead(lead('book-brett', SPEAK), { ...w.deps, sendPhoneAlert: (a) => sendPhoneAlert(a, { env: {} }) });
+  assert.equal(off.phoneAlert, 'off');
+  assert.ok(!w.outbox.at(-1)!.text.includes('Alert on your phone'));
+});
+
+test('phone alert: what Pushover is sent, and its refusals', async () => {
+  const env = { PUSHOVER_APP_TOKEN: 'app', PUSHOVER_USER_KEY: 'me' };
+  const calls: { url: string; body: Row }[] = [];
+  const answer = (status: number) =>
+    (async (url: string, init: RequestInit) => { calls.push({ url, body: JSON.parse(String(init.body)) }); return { ok: status < 300, status }; }) as unknown as typeof fetch;
+  const alert = { title: 'T', message: 'x'.repeat(2000), url: 'https://e.test', urlTitle: 'Open' };
+  assert.deepEqual(await sendPhoneAlert(alert, { env, fetch: answer(200) }), { ok: true });
+  assert.equal(calls[0].url, 'https://api.pushover.net/1/messages.json');
+  assert.deepEqual([calls[0].body.token, calls[0].body.user, calls[0].body.message.length], ['app', 'me', 1024]);
+  assert.deepEqual(await sendPhoneAlert(alert, { env, fetch: answer(400) }), { ok: false, error: 'Pushover answered 400' });
+  assert.match(readFileSync(new URL('../src/lib/lead-route.ts', import.meta.url), 'utf8'), /sendPhoneAlert: \(a\) => sendPhoneAlert\(a\)/);
 });

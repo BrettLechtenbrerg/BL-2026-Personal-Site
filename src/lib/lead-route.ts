@@ -14,6 +14,7 @@ import { scheduleLead } from "@/lib/followups-store";
 import { grantFormConsent } from "@/lib/messaging/consent";
 import { sendEmail } from "@/lib/messaging/resend";
 import { textToEmailHtml } from "@/lib/messaging-render";
+import { sendPhoneAlert } from "@/lib/phone-alert";
 import { getServiceSupabase } from "@/lib/supabase-admin";
 
 export async function readJsonObject(request: NextRequest): Promise<Record<string, unknown> | null> {
@@ -82,7 +83,7 @@ export async function handleLead(request: NextRequest, body: Record<string, unkn
   if (!checked.ok) return NextResponse.json({ error: checked.error }, { status: checked.status });
   const { lead } = checked;
 
-  const r = await captureLead(lead, { sendEmail: deliver, grantConsent: grantFormConsent, scheduleFollowups: (l) => scheduleLead(l) });
+  const r = await captureLead(lead, { sendEmail: deliver, grantConsent: grantFormConsent, scheduleFollowups: (l) => scheduleLead(l), sendPhoneAlert: (a) => sendPhoneAlert(a) });
   if (!r.ok) {
     // It reached neither the CRM nor Brett's inbox: say so, never a false "success".
     console.error(`[lead] ${lead.formId} LOST: nothing received it.`);
@@ -101,6 +102,7 @@ export async function handleLead(request: NextRequest, body: Record<string, unkn
             consent: r.consent,
             visitorEmail: r.visitorEmail,
             followups: r.followups,
+            phoneAlert: r.phoneAlert,
             notice: r.noticeSent,
           },
         }

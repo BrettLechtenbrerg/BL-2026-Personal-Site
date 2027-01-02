@@ -4,6 +4,7 @@
 // consent store are handed in by src/lib/lead-route.ts.
 import { createHash } from "node:crypto";
 import { addNote, findOrCreateCard, findOrCreatePerson, type TwentyDeps } from "./crm/twenty.ts";
+import type { PhoneAlert, PhoneAlertResult } from "./phone-alert.ts";
 import {
   BOOK_TITLE,
   BOOK_URL,
@@ -75,6 +76,8 @@ export interface LeadDeps extends TwentyDeps {
   grantConsent?: (contactId: string, source: string) => Promise<ConsentResult>;
   /** Puts the lead's personal touches on the Follow-Up List (/hub/follow-ups). Never blocks or fails the lead. */
   scheduleFollowups?: (lead: FollowupLead) => Promise<FollowupResult>;
+  /** Buzzes Brett's iPhone for a speaking request (src/lib/phone-alert.ts). Never blocks or fails the lead. */
+  sendPhoneAlert?: (alert: PhoneAlert) => Promise<PhoneAlertResult>;
   /** Settings (Vercel env); tests pass their own. */
   env?: Record<string, string | undefined>;
   /** The switches per form; tests pass their own. */
@@ -441,6 +444,9 @@ export type ConsentStatus = ConsentResult | "failed" | "not-shown" | "no-person"
 // "already": they had every step this form gives. "not-set-up": the table is not in the database yet. "off": no list handed in.
 export type FollowupStatus = "added" | "already" | "failed" | "not-set-up" | "skipped-test" | "off";
 
+// "none": this form does not buzz his phone. "off": the Pushover keys are not set.
+export type PhoneAlertStatus = "sent" | "failed" | "off" | "none";
+
 export interface CaptureResult {
   /** The lead landed somewhere a person will see it (the CRM or Brett's inbox). */
   ok: boolean;
@@ -451,6 +457,8 @@ export interface CaptureResult {
   visitorEmailError?: string;
   followups: FollowupStatus;
   followupsError?: string;
+  phoneAlert: PhoneAlertStatus;
+  phoneAlertError?: string;
   noticeSent: boolean;
 }
 
@@ -463,9 +471,27 @@ const followupLine = (r: { followups?: FollowupStatus; followupsError?: string }
         ? [`Follow-Up List: NOT added (${r.followupsError ?? "unknown reason"})`]
         : [];
 
+/** Only a speaking request buzzes, so the sound always means a possible booking (Brett, 2 Jan 2027). */
+export function speakingAlert(lead: Lead): PhoneAlert {
+  const date = lead.details.find((d) => d.startsWith("Tentative date: "))?.slice("Tentative date: ".length);
+  return {
+    title: `${isTestEmail(lead.email) ? "[TEST] " : ""}New speaking request`,
+    message: [fullName(lead), lead.company, date].filter(Boolean).join(", "),
+    url: `${SITE}/hub/follow-ups`,
+    urlTitle: "Open my Follow-Up List",
+  };
+}
+
+const phoneAlertLine = (r: { phoneAlert?: PhoneAlertStatus; phoneAlertError?: string }) =>
+  r.phoneAlert === "sent"
+    ? ["Alert on your phone: sent"]
+    : r.phoneAlert === "failed"
+      ? [`Alert on your phone: NOT sent (${r.phoneAlertError ?? "unknown reason"})`]
+      : [];
+
 export function newLeadNotice(
   lead: Lead,
-  r: Omit<CaptureResult, "ok" | "noticeSent" | "followups"> & { followups?: FollowupStatus },
+  r: Omit<CaptureResult, "ok" | "noticeSent" | "followups" | "phoneAlert"> & { followups?: FollowupStatus; phoneAlert?: PhoneAlertStatus },
   forms: Record<LeadFormId, LeadForm> = LEAD_FORMS,
 ) {
   const form = forms[lead.formId];
@@ -496,6 +522,7 @@ export function newLeadNotice(
       { sent: "sent", failed: "NOT sent", off: "off for now", none: "none for this form" }[r.visitorEmail]
     }`,
     ...followupLine(r),
+    ...phoneAlertLine(r),
     "",
     "Reply to this email to write to them directly.",
   ].filter((l, i, a) => l !== "" || (i > 0 && a[i - 1] !== ""));
@@ -567,7 +594,21 @@ export async function captureLead(lead: Lead, deps: LeadDeps = {}): Promise<Capt
     }
   }
 
-  const partial = { crm, consent, consentError, visitorEmail, visitorEmailError, followups, followupsError };
+  let phoneAlert: PhoneAlertStatus = "none";
+  let phoneAlertError: string | undefined;
+  if (lead.formId === "book-brett" && deps.sendPhoneAlert) {
+    try {
+      const r = await deps.sendPhoneAlert(speakingAlert(lead));
+      phoneAlert = r.ok ? "sent" : r.notSetUp ? "off" : "failed";
+      if (!r.ok && !r.notSetUp) phoneAlertError = r.error;
+    } catch (e) {
+      phoneAlert = "failed";
+      phoneAlertError = e instanceof Error ? e.message : String(e);
+    }
+    if (phoneAlertError) console.error(`[lead] ${lead.formId} phone alert failed:`, phoneAlertError);
+  }
+
+  const partial = { crm, consent, consentError, visitorEmail, visitorEmailError, followups, followupsError, phoneAlert, phoneAlertError };
   const notice = await send(deps, {
     kind: "notice",
     to: deps.noticeTo ?? env.LEAD_NOTICE_TO ?? BRETT_EMAIL,
