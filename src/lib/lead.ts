@@ -317,14 +317,23 @@ export async function recordLead(lead: Lead, deps: LeadDeps = {}): Promise<CrmRe
 // Emails. Wording OK'd by Brett on 1 Jan 2027; each form's switch is emailOn in lead-forms.ts.
 //------------------------------------------------------------------------------
 
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const button = (href: string, label: string) =>
   `<a href="${href}" style="display:inline-block;background:#9B1B30;color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:8px">${esc(label)}</a>`;
 
-type Block = string | { button: string; url: string } | { bullets: string[] } | { link: string; url: string; before: string; after?: string };
+export type Block =
+  | string
+  | { button: string; url: string }
+  | { bullets: string[] }
+  | { steps: string[] }
+  | { link: string; url: string; before: string; after?: string };
+
+// **words** in a list line: plain in the text version, bold in the HTML one.
+const plain = (s: string) => s.replace(/\*\*(.+?)\*\*/g, "$1");
+const rich = (s: string) => esc(s).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
 
 // One list of blocks gives both the plain-text and the HTML version, so the two can never drift apart.
-function compose(subject: string, blocks: Block[]) {
+export function compose(subject: string, blocks: Block[]) {
   const text = blocks
     .map((b) =>
       typeof b === "string"
@@ -332,8 +341,10 @@ function compose(subject: string, blocks: Block[]) {
         : "button" in b
           ? `${b.button}:\n${b.url}`
           : "bullets" in b
-            ? b.bullets.map((x) => `- ${x}`).join("\n")
-            : `${b.before}${b.link}${b.after ?? ""}\n${b.url}`,
+            ? b.bullets.map((x) => `- ${plain(x)}`).join("\n")
+            : "steps" in b
+              ? b.steps.map((x, i) => `${i + 1}. ${plain(x)}`).join("\n")
+              : `${b.before}${b.link}${b.after ?? ""}\n${b.url}`,
     )
     .join("\n\n");
   const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.5;color:#1f2937;max-width:560px">
@@ -344,15 +355,17 @@ ${blocks
       : "button" in b
         ? `<p>${button(b.url, b.button)}</p>`
         : "bullets" in b
-          ? `<ul>${b.bullets.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`
-          : `<p>${esc(b.before)}<a href="${b.url}" style="color:#9B1B30;font-weight:bold">${esc(b.link)}</a>${esc(b.after ?? "")}</p>`,
+          ? `<ul>${b.bullets.map((x) => `<li>${rich(x)}</li>`).join("")}</ul>`
+          : "steps" in b
+            ? `<ol>${b.steps.map((x) => `<li>${rich(x)}</li>`).join("")}</ol>`
+            : `<p>${esc(b.before)}<a href="${b.url}" style="color:#9B1B30;font-weight:bold">${esc(b.link)}</a>${esc(b.after ?? "")}</p>`,
   )
   .join("\n")}
 </div>`;
   return { subject, text, html };
 }
 
-const SIGN_OFF = "Stay sharp,\nBrett Lechtenberg";
+export const SIGN_OFF = "Stay sharp,\nBrett Lechtenberg";
 const REPLY_LINE = "If you have a question, just reply to this email.";
 export const QUIZ_URL = `${SITE}/rockstar-team-quiz`;
 export const SPEAKING_URL = `${SITE}/speaking`;

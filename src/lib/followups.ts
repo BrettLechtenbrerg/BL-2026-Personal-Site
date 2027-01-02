@@ -2,14 +2,16 @@
 // BL Follow-Up List: the schedule and the rules (Edge cutover Part B, Stage 3; 1 Jan 2027)
 //==============================================================================
 // Ported from TSAI-Site lib/followups.ts. Every lead from 1 Jan 2027 on gets a
-// short schedule of PERSONAL touches by the form they sent. They show on
-// /hub/follow-ups on the day they are due. No automatic follow-up emails in
-// this stage: the step model keeps `channel` so email steps can be added later.
+// short schedule by the form they sent: PERSONAL touches, which show on
+// /hub/follow-ups on the day they are due, and (Stage 4) the automatic emails
+// F1 to F12, which the daily send in followup-send.ts handles.
 //
-//   Speaking inquiry           day 1 personal reply, day 7 check-in
-//   Master's Edge application  day 1 personal reply, day 7 and day 14 check-ins
-//   Free eBook, team quiz      day 1 personal welcome, day 14 personal check-in
-//   Workbook                   finished: day 1 congratulations; started: day 14 check-in
+//   Speaking inquiry           day 1 personal reply, day 7 check-in          emails day 4, 12
+//   Master's Edge application  day 1 personal reply, day 7 and 14 check-ins  emails day 4, 10, 21
+//   Free eBook                 day 1 personal welcome, day 14 check-in       emails day 3, 10, 21
+//   Rockstar Team quiz         day 1 personal welcome, day 14 check-in       emails day 3, 10
+//   Workbook                   finished: day 1 congratulations               email day 7
+//                              started: day 14 check-in                      email day 3
 //
 // Pure: no database, no '@/' imports, so node --test loads it
 // (scripts/followups-unit-test.ts). Rows live in bl_followups.
@@ -23,14 +25,27 @@ export const FOLLOWUPS_START = '2027-01-01';
 export const FRESH_START = '2027-01-01';
 
 export type Channel = 'email' | 'personal';
+/** The automatic emails. The number (f1 to f12) is the email's number in docs/crm/FOLLOWUP-EMAILS-FOR-BRETT.md. */
+export type EmailStepKey =
+  | 'f1-ebook-day3' | 'f2-ebook-day10' | 'f3-ebook-day21'
+  | 'f4-quiz-day3' | 'f5-quiz-day10'
+  | 'f6-speaking-day4' | 'f7-speaking-day12'
+  | 'f8-apply-day4' | 'f9-apply-day10' | 'f10-apply-day21'
+  | 'f11-workbook-day3' | 'f12-workbook-done-day7';
 export type StepKey =
   | 'speaking-day1-reply' | 'speaking-day7-checkin'
   | 'apply-day1-reply' | 'apply-day7-checkin' | 'apply-day14-checkin'
   | 'day1-welcome' | 'day14-checkin'
-  | 'workbook-day1-congrats';
+  | 'workbook-day1-congrats'
+  | EmailStepKey;
 export type Status = 'pending' | 'sending' | 'sent' | 'done' | 'skipped' | 'failed' | 'stopped';
 
+/** An automatic email this many days late is still sent; any later and it is skipped. */
+export const EMAIL_LATE_DAYS = 3;
+
 const REPLY_HINT = 'The site promised a reply within 48 hours. Call, text or email them yourself.';
+const autoEmail = (n: number, day: number) =>
+  ({ day, channel: 'email' as const, title: `Automatic email F${n}`, hint: 'The site sends this one on its day. Nothing for you to do.' });
 export const STEPS: Record<StepKey, { day: number; channel: Channel; title: string; hint: string }> = {
   'speaking-day1-reply': { day: 1, channel: 'personal', title: 'Personal reply to the speaking request', hint: REPLY_HINT },
   'speaking-day7-checkin': { day: 7, channel: 'personal', title: 'Check-in', hint: 'Check in on their event: any questions, and is a short call the next step?' },
@@ -40,7 +55,20 @@ export const STEPS: Record<StepKey, { day: number; channel: Channel; title: stri
   'day1-welcome': { day: 1, channel: 'personal', title: 'Personal welcome', hint: 'A short personal email, text or call: thank them, ask what they are working on.' },
   'day14-checkin': { day: 14, channel: 'personal', title: 'Personal check-in', hint: 'Check in personally and offer a free call.' },
   'workbook-day1-congrats': { day: 1, channel: 'personal', title: 'Congratulate them on finishing the workbook', hint: 'Congratulate them and ask for their biggest takeaway.' },
+  'f1-ebook-day3': autoEmail(1, 3),
+  'f2-ebook-day10': autoEmail(2, 10),
+  'f3-ebook-day21': autoEmail(3, 21),
+  'f4-quiz-day3': autoEmail(4, 3),
+  'f5-quiz-day10': autoEmail(5, 10),
+  'f6-speaking-day4': autoEmail(6, 4),
+  'f7-speaking-day12': autoEmail(7, 12),
+  'f8-apply-day4': autoEmail(8, 4),
+  'f9-apply-day10': autoEmail(9, 10),
+  'f10-apply-day21': autoEmail(10, 21),
+  'f11-workbook-day3': autoEmail(11, 3),
+  'f12-workbook-done-day7': autoEmail(12, 7),
 };
+export const isEmailStep = (k: string): k is EmailStepKey => STEPS[k as StepKey]?.channel === 'email';
 
 /** What happened on a personal touch (the Done button). */
 export const OUTCOMES = {
@@ -101,12 +129,22 @@ export function touchText(step: StepKey, firstName: string | null, formId: strin
   return `${body}\n\nBrett`;
 }
 
-/** Which touches a lead gets, by the form they sent. `event` is the workbook's "started" or "completed". */
+/** Which personal touches a lead gets, by the form they sent. `event` is the workbook's "started" or "completed". */
 export function stepsFor(formId: string, event?: string | null): StepKey[] {
   if (formId === 'book-brett') return ['speaking-day1-reply', 'speaking-day7-checkin'];
   if (formId === 'masters-edge-apply') return ['apply-day1-reply', 'apply-day7-checkin', 'apply-day14-checkin'];
   if (formId === 'workbook') return event === 'completed' ? ['workbook-day1-congrats'] : ['day14-checkin'];
   return ['day1-welcome', 'day14-checkin'];
+}
+
+/** Which automatic emails a lead gets, by the form they sent. A form with no set (a card the sweep cannot place) gets none. */
+export function emailStepsFor(formId: string, event?: string | null): EmailStepKey[] {
+  if (formId === 'ebook') return ['f1-ebook-day3', 'f2-ebook-day10', 'f3-ebook-day21'];
+  if (formId === 'team-quiz') return ['f4-quiz-day3', 'f5-quiz-day10'];
+  if (formId === 'book-brett') return ['f6-speaking-day4', 'f7-speaking-day12'];
+  if (formId === 'masters-edge-apply') return ['f8-apply-day4', 'f9-apply-day10', 'f10-apply-day21'];
+  if (formId === 'workbook') return event === 'completed' ? ['f12-workbook-done-day7'] : ['f11-workbook-day3'];
+  return [];
 }
 
 //------------------------------------------------------------------------------
@@ -164,18 +202,19 @@ const cut = (s: string | null | undefined, n: number) => (s && s.trim() ? s.trim
 /**
  * The rows for one lead. Leads from before `startYmd` get none. A lead added late (found by the
  * sweep) doesn't get a pile of stale work: touches more than 2 days past are skipped, except the
- * latest past personal touch, which stays on the list so nobody is forgotten.
+ * latest past personal touch, which stays on the list so nobody is forgotten. An automatic email
+ * more than EMAIL_LATE_DAYS past is skipped too: it is never sent late.
  */
 export function buildSchedule(lead: LeadIn, todayYmd: string, nowIso = new Date().toISOString(), startYmd = FRESH_START): ScheduleRow[] {
   const email = lead.email.trim().toLowerCase();
   if (!email.includes('@') || lead.leadOn < startYmd) return [];
-  const steps = stepsFor(lead.formId, lead.event);
-  const stale = (due: string) => daysBetween(due, todayYmd) > 2;
-  const pastPersonal = steps.filter((k) => STEPS[k].channel === 'personal' && stale(addDays(lead.leadOn, STEPS[k].day)));
+  const personal = stepsFor(lead.formId, lead.event);
+  const stale = (key: StepKey) => daysBetween(addDays(lead.leadOn, STEPS[key].day), todayYmd) > (STEPS[key].channel === 'email' ? EMAIL_LATE_DAYS : 2);
+  const pastPersonal = personal.filter(stale);
   const keepPersonal = pastPersonal[pastPersonal.length - 1];
-  return steps.map((key) => {
+  return [...personal, ...emailStepsFor(lead.formId, lead.event)].map((key) => {
     const due = addDays(lead.leadOn, STEPS[key].day);
-    const skip = stale(due) && !(key === keepPersonal);
+    const skip = stale(key) && !(key === keepPersonal);
     return {
       email,
       first_name: cut(lead.firstName, 60),

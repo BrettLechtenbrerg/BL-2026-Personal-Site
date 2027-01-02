@@ -12,6 +12,8 @@ import { LEAD_FORMS } from '../src/content/lead-forms.ts';
 
 const NOW = '2027-01-12T20:00:00.000Z';
 const BOOKING = 'https://calendar.example/talk';
+// The automatic emails on the same schedule have their own tests (scripts/followup-emails-unit-test.ts).
+const personal = <T extends { channel?: unknown }>(rows: T[]) => rows.filter((r) => r.channel === 'personal');
 
 test('the schedule table: which touches each form gets, on which day, under which name', () => {
   const table = (formId: string, event?: string) => stepsFor(formId, event).map((k) => [STEPS[k].day, STEPS[k].title, STEPS[k].channel]);
@@ -24,8 +26,10 @@ test('the schedule table: which touches each form gets, on which day, under whic
   assert.deepEqual(table('workbook'), table('workbook', 'started'));
 });
 
-test('personal touches only: no step sends an email in this stage', () => {
-  assert.ok(Object.values(STEPS).every((s) => s.channel === 'personal'));
+test('the personal touches are their own list: none of them sends an email', () => {
+  for (const [formId, event] of [['book-brett'], ['masters-edge-apply'], ['ebook'], ['team-quiz'], ['workbook', 'started'], ['workbook', 'completed'], ['other']]) {
+    assert.ok(stepsFor(formId, event).every((k) => STEPS[k].channel === 'personal'), formId);
+  }
 });
 
 test('one schedule per person per step: another form only adds the steps they do not have yet', () => {
@@ -38,35 +42,35 @@ test('one schedule per person per step: another form only adds the steps they do
 
 test('a new lead: every row pending, due on its day, email lower-cased', () => {
   const rows = buildSchedule({ email: ' Dana@Acme.com ', firstName: 'Dana', lastName: 'Reyes', business: 'Acme Corp', personId: 'p1', formId: 'book-brett', leadOn: '2027-01-04' }, '2027-01-04', NOW);
-  assert.deepEqual(rows.map((r) => [r.step_key, r.channel, r.due_on, r.status]), [
+  assert.deepEqual(personal(rows).map((r) => [r.step_key, r.channel, r.due_on, r.status]), [
     ['speaking-day1-reply', 'personal', '2027-01-05', 'pending'],
     ['speaking-day7-checkin', 'personal', '2027-01-11', 'pending'],
   ]);
   assert.ok(rows.every((r) => r.email === 'dana@acme.com' && r.business === 'Acme Corp' && r.person_id === 'p1' && r.history.length === 0));
   const apply = buildSchedule({ email: 'sam@lee.co', formId: 'masters-edge-apply', leadOn: '2027-01-04' }, '2027-01-04', NOW);
-  assert.deepEqual(apply.map((r) => r.due_on), ['2027-01-05', '2027-01-11', '2027-01-18']);
+  assert.deepEqual(personal(apply).map((r) => r.due_on), ['2027-01-05', '2027-01-11', '2027-01-18']);
   const done = buildSchedule({ email: 'lou@park.io', formId: 'workbook', event: 'completed', detail: 'Workbook: completed', leadOn: '2027-01-04' }, '2027-01-04', NOW);
-  assert.deepEqual(done.map((r) => [r.step_key, r.due_on, r.detail]), [['workbook-day1-congrats', '2027-01-05', 'Workbook: completed']]);
+  assert.deepEqual(personal(done).map((r) => [r.step_key, r.due_on, r.detail]), [['workbook-day1-congrats', '2027-01-05', 'Workbook: completed']]);
 });
 
 test('the start date is 1 Jan 2027: earlier leads get nothing; a bad address gets nothing', () => {
   assert.equal(FOLLOWUPS_START, '2027-01-01');
   assert.equal(FRESH_START, '2027-01-01');
   assert.equal(buildSchedule({ email: 'a@b.co', formId: 'ebook', leadOn: '2026-12-31' }, '2027-01-01').length, 0);
-  assert.equal(buildSchedule({ email: 'a@b.co', formId: 'ebook', leadOn: '2027-01-01' }, '2027-01-01').length, 2);
+  assert.equal(personal(buildSchedule({ email: 'a@b.co', formId: 'ebook', leadOn: '2027-01-01' }, '2027-01-01')).length, 2);
   assert.equal(buildSchedule({ email: 'nobody', formId: 'ebook', leadOn: '2027-01-10' }, '2027-01-10').length, 0);
 });
 
 test('a lead found late: no pile of stale work, only the latest past touch stays', () => {
   const rows = buildSchedule({ email: 'b@b.co', formId: 'masters-edge-apply', leadOn: '2027-01-02' }, '2027-01-20', NOW);
-  assert.deepEqual(Object.fromEntries(rows.map((r) => [r.step_key, r.status])), { 'apply-day1-reply': 'skipped', 'apply-day7-checkin': 'skipped', 'apply-day14-checkin': 'pending' });
+  assert.deepEqual(Object.fromEntries(personal(rows).map((r) => [r.step_key, r.status])), { 'apply-day1-reply': 'skipped', 'apply-day7-checkin': 'skipped', 'apply-day14-checkin': 'pending' });
   const skipped = rows.find((r) => r.step_key === 'apply-day1-reply')!;
   assert.equal(skipped.note, LATE_START_NOTE);
   assert.deepEqual(skipped.history, [{ action: 'skipped', on: '2027-01-20', by: 'System', at: NOW }]);
   assert.ok(isStartSkip(skipped) && !isStartSkip({ note: 'called, left a message' }) && !isStartSkip({ note: null }));
   // 2 days late is still fine
   const fresh = buildSchedule({ email: 'c@b.co', formId: 'ebook', leadOn: '2027-01-10' }, '2027-01-13', NOW);
-  assert.deepEqual(fresh.map((r) => r.status), ['pending', 'pending']);
+  assert.deepEqual(personal(fresh).map((r) => r.status), ['pending', 'pending']);
 });
 
 test('Twenty card names → form, for all five BL forms', () => {
@@ -169,11 +173,13 @@ const standInDb = (status: number, body: unknown = null) => {
 test('saving: one POST to bl_followups that never overwrites a touch the person already has', async () => {
   const db = standInDb(201);
   const r = await scheduleLead({ email: 'Dana@Acme.com', firstName: 'Dana', formId: 'book-brett', leadOn: '2027-01-04' }, db.deps);
-  assert.deepEqual(r, { ok: true, added: 2 });
+  assert.deepEqual(r, { ok: true, added: 4 });
   assert.equal(db.calls.length, 1);
   assert.equal(db.calls[0].url, 'https://db.example/rest/v1/bl_followups?on_conflict=email,step_key');
   assert.match(db.calls[0].headers.Prefer, /resolution=ignore-duplicates/);
-  assert.deepEqual(db.calls[0].rows.map((x) => [x.email, x.step_key]), [['dana@acme.com', 'speaking-day1-reply'], ['dana@acme.com', 'speaking-day7-checkin']]);
+  assert.deepEqual(personal(db.calls[0].rows).map((x) => [x.email, x.step_key]), [['dana@acme.com', 'speaking-day1-reply'], ['dana@acme.com', 'speaking-day7-checkin']]);
+  // The two automatic emails for a speaking inquiry go in with the same POST.
+  assert.deepEqual(db.calls[0].rows.filter((x) => x.channel === 'email').map((x) => [x.email, x.step_key]), [['dana@acme.com', 'f6-speaking-day4'], ['dana@acme.com', 'f7-speaking-day12']]);
   // Someone who already has every step: the database returns nothing new.
   assert.deepEqual(await scheduleLead({ email: 'dana@acme.com', formId: 'book-brett', leadOn: '2027-01-04' }, standInDb(201, []).deps), { ok: true, added: 0 });
   // Nothing to add (before the start date): the database is not called at all.
@@ -221,12 +227,17 @@ test('the sweep: reads Twenty (GET only), first card per person, skips other bra
   const crm = calls.filter((c) => c.url.startsWith('https://crm.test/'));
   assert.equal(crm.length, 2);
   assert.ok(crm.every((c) => c.method === 'GET'));
-  assert.deepEqual(r, { cards: 5, people: 1, added: 2 });
+  assert.deepEqual(r, { cards: 5, people: 1, added: 4 });
   const inserted = calls.find((c) => c.url.startsWith('https://db.example'))!.body!;
   // Ana's first card (the speaking inquiry, 3 Feb) wins. Both touches are past: only the latest stays to do.
-  assert.deepEqual(inserted.map((x) => [x.email, x.form_id, x.step_key, x.status, x.person_id]), [
+  assert.deepEqual(personal(inserted).map((x) => [x.email, x.form_id, x.step_key, x.status, x.person_id]), [
     ['ana@example.com', 'book-brett', 'speaking-day1-reply', 'skipped', 'p-ana@example.com'],
     ['ana@example.com', 'book-brett', 'speaking-day7-checkin', 'pending', 'p-ana@example.com'],
+  ]);
+  // Her automatic emails: day 4 (7 Feb) is long past, so it is never sent; day 12 (15 Feb) is still ahead.
+  assert.deepEqual(inserted.filter((x) => x.channel === 'email').map((x) => [x.step_key, x.due_on, x.status]), [
+    ['f6-speaking-day4', '2027-02-07', 'skipped'],
+    ['f7-speaking-day12', '2027-02-15', 'pending'],
   ]);
   const filter = decodeURIComponent(crm[0].url);
   assert.match(filter, /name\[like\]:"BL · %"/);
