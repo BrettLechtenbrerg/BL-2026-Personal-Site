@@ -22,6 +22,23 @@ export async function hasMarketingConsent(contactId: string, channel: Channel): 
   return (data as Record<string, unknown>)[col] === true;
 }
 
+/**
+ * For the automatic follow-up emails (src/lib/followup-send.ts). Unlike hasMarketingConsent, a
+ * failed lookup throws, so the caller can hold the email for the next run instead of reading a
+ * database problem as a "no".
+ */
+export async function emailConsentState(contactId: string): Promise<"yes" | "no" | "unsubscribed"> {
+  const { data, error } = await getServiceSupabase()
+    .from("contact_consent")
+    .select("email_marketing, email_unsubscribed_at")
+    .eq("contact_id", contactId)
+    .maybeSingle();
+  if (error) throw new Error(`contact_consent read failed: ${error.message}`);
+  const row = data as { email_marketing?: boolean | null; email_unsubscribed_at?: string | null } | null;
+  if (row?.email_unsubscribed_at) return "unsubscribed";
+  return row?.email_marketing === true ? "yes" : "no";
+}
+
 export async function setMarketingConsent(args: {
   contactId: string;
   channel: Channel;

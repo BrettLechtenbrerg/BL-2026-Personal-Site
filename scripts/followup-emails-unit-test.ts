@@ -695,7 +695,7 @@ test('failed, then retried on later runs, up to 3 tries and never past the 3-day
   const day0 = await w.run();
   assert.deepEqual([day0.sent, day0.failed], [0, 1]);
   assert.deepEqual([w.get('retry').status, w.get('retry').attempts, w.get('retry').error, w.get('retry').done_on], ['failed', 1, 'application_error: Resend is down', null]);
-  // The same run again the same day does try again (a failed row is open), still under the same key.
+  // The next day's run tries again, under the same key.
   const day1 = await w.run({ todayYmd: addDays(TODAY, 1) });
   assert.deepEqual([day1.sent, day1.failed], [1, 0]);
   assert.deepEqual([w.get('retry').status, w.get('retry').attempts, w.get('retry').error, w.get('retry').done_on], ['sent', 2, null, addDays(TODAY, 1)]);
@@ -766,4 +766,29 @@ test('the four approved instant emails (all six quiz results) are byte for byte 
   assert.equal(out.length, 9);
   // sha256 of these nine emails (subject, text, HTML) at commit 847a083, the last one before compose() was touched.
   assert.equal(createHash('sha256').update(JSON.stringify(out)).digest('hex'), '0ee2a9cd1f3a50ab8e8c77c121379a670b8e4659082587d1ae240b1f0421f5a1');
+});
+
+//------------------------------------------------------------------------------
+// The live wrapper (read as text: it needs the real database, so node --test cannot load it)
+//------------------------------------------------------------------------------
+test('the live wrapper: both settings come from the environment as they are, and the unsubscribe headers are honest', () => {
+  const live = read('../src/lib/followup-send-live.ts');
+  assert.ok(live.includes('switchValue: process.env.BL_FOLLOWUP_EMAILS,'));
+  assert.ok(live.includes('mailingAddress: process.env.BL_MAILING_ADDRESS,'));
+  assert.ok(live.includes('replyTo: process.env.HUB_REPLY_TO_EMAIL ?? BRETT_EMAIL,'));
+  assert.ok(live.includes('consent: emailConsentState,'));
+  assert.ok(live.includes("import { sendEmail } from './messaging/resend';"));
+  assert.ok(live.includes('unsubscribeToken(personId)'));
+  // No postal address is written in code anywhere in the follow-up emails.
+  for (const file of ['followup-send-live.ts', 'followup-send.ts', 'followup-emails.ts']) {
+    assert.doesNotMatch(read(`../src/lib/${file}`), /\b(PO Box|P\.O\.|Suite|Street|Ave(nue)?|UT \d{5}|\d{5}-\d{4})\b/i, file);
+  }
+  // A failed consent lookup throws instead of reading as "no".
+  const consent = read('../src/lib/messaging/consent.ts');
+  assert.match(consent, /export async function emailConsentState[\s\S]*?if \(error\) throw new Error\(`contact_consent read failed/);
+  // The Resend helper adds List-Unsubscribe and the one-click header, and /api/unsubscribe really takes that POST.
+  const resend = read('../src/lib/messaging/resend.ts');
+  assert.ok(resend.includes('headers["List-Unsubscribe"] = `<${args.unsubscribeUrl}>`;'));
+  assert.ok(resend.includes('headers["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click";'));
+  assert.ok(read('../src/app/api/unsubscribe/route.ts').includes('export const POST = (r: Request) => handle(r, false);'));
 });
