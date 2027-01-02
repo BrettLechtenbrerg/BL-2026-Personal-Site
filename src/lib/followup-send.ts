@@ -29,7 +29,7 @@ import { emailNumber, followupEmail, gapFromDetail, needsQuizGap } from './follo
 export const MAX_EMAILS_PER_RUN = 40;
 /** A send that failed is tried again on later runs, up to this many tries in all. */
 export const MAX_ATTEMPTS = 3;
-/** The day GoHighLevel stopped getting the application. Earlier applicants are in its own email set, so F8 to F10 skip them. */
+/** The day GoHighLevel stopped getting the application (the emails were switched on that morning). Earlier applicants are in its own email set, so F8 to F10 skip them. */
 export const APPLICATION_EMAILS_FROM = '2027-01-02';
 const STUCK_AFTER_MS = 60 * 60 * 1000;
 
