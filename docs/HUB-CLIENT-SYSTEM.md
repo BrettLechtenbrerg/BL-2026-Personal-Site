@@ -87,7 +87,8 @@ with `sent_by` `followup:<step key>`.
 - F11: anyone who has saved the finished workbook.
 - F4, F5: skipped when no quiz result was saved with the lead (a quiz lead found only by the sweep).
 - F8, F9, F10: anyone who applied before 2 Jan 2027 (`APPLICATION_EMAILS_FROM`), while GoHighLevel still got the
-  application. These three are also held whenever the application's `ghlCopy` switch is on, so nobody gets two sets.
+  application. (The old rule that held these three while a form's GoHighLevel copy was on went in Stage 6, with the
+  GoHighLevel copy code.)
 - **The 3-day rule:** an email more than 3 days late is skipped, never sent late.
 
 **The send.** Once a day from the cron, at most **40 emails a run**; the rest wait for the next run. Each row is
@@ -106,8 +107,9 @@ Journey score. "Stop all follow-ups" closes a person's waiting emails too.
 `gap-hiring`), `&first=Dana` for the sample first name, `&format=html` to see the email itself. The footer shows the
 real mailing address if it is set, else "[mailing address not set]", and a placeholder unsubscribe link.
 
-**GoHighLevel.** Since Stage 4 no form sends GoHighLevel a copy (`ghlCopy` is off for all five in
-`src/content/lead-forms.ts`): the application's GoHighLevel emails are replaced by F8 to F10.
+**GoHighLevel.** Since Stage 4 (2 Jan 2027) no form sends GoHighLevel a copy: the application's GoHighLevel emails
+are replaced by F8 to F10. The GoHighLevel copy code was removed in Stage 6, with the three old form routes
+(`/api/ghl-form`, `/api/team-lead`, `/api/workbook-lead`); every form posts to `/api/lead`.
 
 ## Client Journey
 

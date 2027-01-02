@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// Stand-ins for a LOCAL test of the lead forms, so nothing real is touched: the CRM (Twenty), email (Resend),
-// GoHighLevel's webhooks and the database (Supabase) all answer from this one small server.
+// Stand-ins for a LOCAL test of the lead forms, so nothing real is touched: the CRM (Twenty), email (Resend)
+// and the database (Supabase) all answer from this one small server.
 //   node scripts/lead-standin-server.mjs [port] [log file]     (default 4599, /tmp/bl-lead-standin.jsonl)
 // Then start the site with (see NEXT_SESSION.md, "Local form test"):
 //   TWENTY_API_URL=http://localhost:4599/twenty/rest TWENTY_API_KEY=standin RESEND_BASE_URL=http://localhost:4599/resend
 //   RESEND_API_KEY=re_standin NEXT_PUBLIC_SUPABASE_URL=http://localhost:4599/supabase SUPABASE_SERVICE_ROLE_KEY=standin
-//   GHL_EBOOK_WEBHOOK_URL=http://localhost:4599/ghl/ebook ... npx next dev -p 3457
+//   npx next dev -p 3457
 // Every request is appended to the log file as one JSON line; GET /state returns what the stand-in CRM holds.
 import { createServer } from "node:http";
 import { appendFileSync, writeFileSync } from "node:fs";
@@ -14,7 +14,7 @@ import { randomUUID } from "node:crypto";
 const port = Number(process.argv[2] || 4599);
 const logFile = process.argv[3] || "/tmp/bl-lead-standin.jsonl";
 writeFileSync(logFile, "");
-const db = { people: [], cards: [], notes: [], targets: [], emails: [], ghl: [], consent: [], hubMessages: [] };
+const db = { people: [], cards: [], notes: [], targets: [], emails: [], consent: [], hubMessages: [] };
 
 const send = (res, status, json) => {
   res.writeHead(status, { "Content-Type": "application/json" });
@@ -70,12 +70,6 @@ createServer(async (req, res) => {
   if (path === "/resend/emails" && req.method === "POST") {
     db.emails.push({ ...body, idempotencyKey: req.headers["idempotency-key"] });
     return send(res, 200, { id: randomUUID() });
-  }
-
-  // GoHighLevel webhooks
-  if (path.startsWith("/ghl/") && req.method === "POST") {
-    db.ghl.push({ hook: path.slice(5), body });
-    return send(res, 200, { status: "ok" });
   }
 
   // Supabase (PostgREST)

@@ -1,7 +1,6 @@
 //==============================================================================
-// Lead intake: the shared handler behind /api/lead (and, for one release, the
-// three older routes that now only pass through to it).
-//   spam filter -> validateLead -> captureLead (CRM, consent, emails, GHL copy)
+// Lead intake: the handler behind /api/lead.
+//   spam filter -> validateLead -> captureLead (CRM, consent, emails)
 // The logic lives in src/lib/lead.ts; this file only plugs in the real email
 // sender (Resend), consent store (Supabase) and Follow-Up List (Supabase).
 //==============================================================================
@@ -75,22 +74,17 @@ async function deliver(m: OutgoingEmail): Promise<SendResult> {
   return r.ok ? { ok: true } : { ok: false, error: r.error ?? "Send failed." };
 }
 
-export async function handleLead(
-  request: NextRequest,
-  body: Record<string, unknown>,
-  formId: unknown,
-  opts: { consentShown: boolean },
-) {
+export async function handleLead(request: NextRequest, body: Record<string, unknown>, formId: unknown) {
   const verdict = checkBotSignals(request, body);
   if (!verdict.ok) return rejectBot(verdict);
 
-  const checked = validateLead(formId, body, opts);
+  const checked = validateLead(formId, body);
   if (!checked.ok) return NextResponse.json({ error: checked.error }, { status: checked.status });
   const { lead } = checked;
 
   const r = await captureLead(lead, { sendEmail: deliver, grantConsent: grantFormConsent, scheduleFollowups: (l) => scheduleLead(l) });
   if (!r.ok) {
-    // It reached neither the CRM, GoHighLevel nor Brett's inbox: say so, never a false "success".
+    // It reached neither the CRM nor Brett's inbox: say so, never a false "success".
     console.error(`[lead] ${lead.formId} LOST: nothing received it.`);
     return NextResponse.json(
       { error: `We could not send this form. Please email ${BRETT_EMAIL}.` },
@@ -105,7 +99,6 @@ export async function handleLead(
           test: {
             crm: r.crm.ok ? { personId: r.crm.personId, opportunityId: r.crm.opportunityId, noted: r.crm.noted } : { error: r.crm.error },
             consent: r.consent,
-            ghl: r.ghl,
             visitorEmail: r.visitorEmail,
             followups: r.followups,
             notice: r.noticeSent,

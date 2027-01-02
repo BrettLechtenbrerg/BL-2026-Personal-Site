@@ -7,5 +7,5 @@ export const maxDuration = 30;
 export async function POST(request: NextRequest) {
   const body = await readJsonObject(request);
   if (!body) return NextResponse.json({ error: "Bad request." }, { status: 400 });
-  return handleLead(request, body, body.form_id, { consentShown: true });
+  return handleLead(request, body, body.form_id);
 }
