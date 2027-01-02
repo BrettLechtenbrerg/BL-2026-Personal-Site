@@ -804,13 +804,11 @@ test('application emails F8 to F10 are held while GoHighLevel still gets a copy 
   // Once the copy is off for that form, they go.
   const off = world(rows.slice(0, 3));
   assert.equal((await off.run({ forms: FORMS_GHL_OFF })).sent, 3);
-  // With nothing handed in, the site's own switches decide. The application still goes to GoHighLevel, so its three are
-  // held and every other form's emails go.
-  const real = world(rows);
+  // With nothing handed in, the site's own switches decide. Since 2 Jan 2027 no form has a GoHighLevel copy, so they go.
+  const real = world(rows.slice(0, 3));
   const r = await real.run({ forms: undefined });
-  assert.deepEqual([r.sent, r.held], [1, 3]);
-  assert.deepEqual(real.sent.map((m) => m.to), ['dana@example.com']);
-  for (const [id, form] of Object.entries(LEAD_FORMS)) assert.equal(form.ghlCopy, id === 'masters-edge-apply', id);
+  assert.deepEqual([r.sent, r.held], [3, 0]);
+  for (const [id, form] of Object.entries(LEAD_FORMS)) assert.equal(form.ghlCopy, false, id);
 });
 
 test('someone who applied while GoHighLevel still got the application never gets F8 to F10', async () => {

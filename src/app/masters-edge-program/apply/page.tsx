@@ -91,7 +91,7 @@ export default function ApplyPage() {
       const investmentLabel =
         investmentOptions.find((o) => o.value === formData.investmentOption)?.label ?? "Not sure yet";
 
-      // Our own intake (spam filter, then the CRM, with GoHighLevel's copy): src/lib/lead.ts.
+      // Our own intake (spam filter, then the CRM): src/lib/lead.ts.
       const response = await fetch("/api/lead", {
         method: "POST",
         headers: {
