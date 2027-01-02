@@ -2,6 +2,8 @@
 
 **Updated:** September 17, 2026 (Phase 1 shipped · Phase 2 plan drafted, awaiting approval · Lightfield assessed, recommend not adopting)
 
+> **2 Jan 2027: Part B is COMPLETE. brettlechtenberg.com no longer uses GoHighLevel for anything** (all six stages live; what is left is a short list of small items at the top of `NEXT_SESSION.md`).
+>
 > **1 Jan 2027: Phase 2 is BUILT and LIVE as "Part B, Stage 1" of the Edge cutover plan** (plan `~/.gg/plans/bl-off-ghl-part-b.md`,
 > approved by Brett). All five forms file in Twenty through `/api/lead`, and since Brett's yes that evening the site sends
 > the form emails itself (`docs/crm/LEAD-EMAILS-FOR-BRETT.md`); Stages 2 (booking link) and 3 (client system in the hub, reports on) are live too; Stage 4 (twelve automatic follow-up emails) was switched on 2 Jan 2027, and from that day no form goes to GoHighLevel. The state, what is next and what is open are in the first block of the repo's
