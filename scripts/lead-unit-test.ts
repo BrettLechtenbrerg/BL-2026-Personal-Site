@@ -3,7 +3,7 @@
 // A small stand-in CRM (in memory) answers the Twenty calls, so "no duplicate person or card" is checked for real.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import {
   validateLead, recordLead, captureLead, cardName, noteMarkdown, newLeadNotice, isTestEmail, idempotencyKey,
   ebookEmail, quizEmail, bookBrettEmail, applyEmail, QUIZ_URL, SPEAKING_URL,
@@ -65,36 +65,21 @@ function standInCrm(seed: { people?: Row[] } = {}) {
   return { db, calls, fetch: fetchFn, setDown: (v: boolean) => { down = v; } };
 }
 
-// The world around captureLead: stand-in CRM, a GoHighLevel webhook recorder, an outbox and a consent book.
-function world(opts: { forms?: Partial<Record<LeadFormId, Partial<LeadForm>>>; ghlStatus?: number; consent?: 'granted' | 'kept-unsubscribed' | 'throws'; mailFails?: string[]; people?: Row[]; followups?: FollowupResult | 'throws' } = {}) {
+// The world around captureLead: stand-in CRM, an outbox and a consent book.
+function world(opts: { forms?: Partial<Record<LeadFormId, Partial<LeadForm>>>; consent?: 'granted' | 'kept-unsubscribed' | 'throws'; mailFails?: string[]; people?: Row[]; followups?: FollowupResult | 'throws' } = {}) {
   const crm = standInCrm({ people: opts.people });
-  const ghl: { url: string; body: Row }[] = [];
   const outbox: OutgoingEmail[] = [];
   const consents: { contactId: string; source: string }[] = [];
   const scheduled: FollowupLead[] = [];
   const forms = Object.fromEntries(
-    (Object.keys(LEAD_FORMS) as LeadFormId[]).map((id) => [id, { ...LEAD_FORMS[id], emailOn: false, ghlCopy: true, ...(opts.forms?.[id] ?? {}) }]),
+    (Object.keys(LEAD_FORMS) as LeadFormId[]).map((id) => [id, { ...LEAD_FORMS[id], emailOn: false, ...(opts.forms?.[id] ?? {}) }]),
   ) as Record<LeadFormId, LeadForm>;
   const deps: LeadDeps = {
     twentyKey: 'test-key',
     twentyUrl: 'https://crm.test/rest',
     forms,
-    env: {
-      GHL_EBOOK_WEBHOOK_URL: 'https://ghl.test/ebook',
-      GHL_BOOK_BRETT_WEBHOOK_URL: 'https://ghl.test/book-brett',
-      GHL_APPLY_WEBHOOK_URL: 'https://ghl.test/apply',
-      GHL_TEAM_WEBHOOK_URL: 'https://ghl.test/team',
-      GHL_WORKBOOK_STARTED_URL: 'https://ghl.test/wb-started',
-      GHL_WORKBOOK_COMPLETED_URL: 'https://ghl.test/wb-completed',
-    },
-    fetch: (async (url: string, init?: RequestInit) => {
-      if (String(url).startsWith('https://ghl.test/')) {
-        ghl.push({ url: String(url), body: JSON.parse(String(init?.body)) });
-        const status = opts.ghlStatus ?? 200;
-        return { ok: status < 300, status, json: async () => ({}), text: async () => '' };
-      }
-      return crm.fetch(url, init);
-    }) as unknown as typeof fetch,
+    env: {},
+    fetch: crm.fetch,
     sendEmail: async (m) => {
       outbox.push(m);
       return opts.mailFails?.includes(m.kind) ? { ok: false, error: 'resend 500' } : { ok: true };
@@ -115,11 +100,11 @@ function world(opts: { forms?: Partial<Record<LeadFormId, Partial<LeadForm>>>; g
         }
       : {}),
   };
-  return { crm, ghl, outbox, consents, scheduled, deps, forms };
+  return { crm, outbox, consents, scheduled, deps, forms };
 }
 
 const lead = (formId: string, body: Row, opts?: { consentShown?: boolean }): Lead => {
-  const r = validateLead(formId, body, { now: new Date('2027-01-01T12:00:00Z'), ...opts });
+  const r = validateLead(formId, body, opts);
   assert.ok(r.ok, r.ok ? '' : r.error);
   return r.lead;
 };
@@ -357,7 +342,7 @@ test('emails: wording and links of the four visitor emails', () => {
 
 test('emails off: the visitor gets nothing from this site, Brett gets the notice', async () => {
   for (const [formId, body] of [['ebook', EBOOK], ['team-quiz', QUIZ], ['book-brett', SPEAK], ['masters-edge-apply', APPLY], ['workbook', WORKBOOK]] as const) {
-    const w = world({ forms: { [formId]: { emailOn: false, ghlCopy: true } } });
+    const w = world({ forms: { [formId]: { emailOn: false } } });
     const r = await captureLead(lead(formId, body), w.deps);
     assert.equal(r.ok, true, formId);
     assert.equal(r.visitorEmail, formId === 'workbook' ? 'none' : 'off', formId);
@@ -365,22 +350,23 @@ test('emails off: the visitor gets nothing from this site, Brett gets the notice
     const n = w.outbox[0];
     assert.equal(n.kind, 'notice'); assert.equal(n.to, BRETT_EMAIL); assert.equal(n.replyTo, lead(formId, body).email);
     assert.ok(n.subject.startsWith(`New lead: ${LEAD_FORMS[formId].label}${formId === 'workbook' ? ' (started)' : ''} · `), n.subject);
-    assert.equal(w.ghl.length, 1, formId);
+    // The CRM is the only place the lead is posted to.
+    assert.ok(w.crm.calls.length > 0 && !('ghl' in r), formId);
   }
 });
 
 test('emails on: one email to the visitor, then the notice; a repeat carries the same key', async () => {
   const kinds = { ebook: 'ebook', 'team-quiz': 'quiz', 'book-brett': 'book-brett', 'masters-edge-apply': 'masters-edge-apply' } as const;
   for (const [formId, body] of [['ebook', EBOOK], ['team-quiz', QUIZ], ['book-brett', SPEAK], ['masters-edge-apply', APPLY]] as const) {
-    const w = world({ forms: { [formId]: { emailOn: true, ghlCopy: false } } });
+    const w = world({ forms: { [formId]: { emailOn: true } } });
     const l = lead(formId, body);
     const r = await captureLead(l, w.deps);
-    assert.equal(r.visitorEmail, 'sent', formId); assert.equal(r.ghl, 'off'); assert.equal(w.ghl.length, 0);
+    assert.equal(r.visitorEmail, 'sent', formId);
     assert.deepEqual(w.outbox.map((m) => m.kind), [kinds[formId], 'notice']);
     const [mail, notice] = w.outbox;
     assert.equal(mail.to, l.email); assert.equal(mail.contactId, 'p1'); assert.equal(mail.replyTo, undefined);
     assert.ok(mail.html && mail.text);
-    assert.match(notice.text, /Their email from this site: sent/); assert.match(notice.text, /GoHighLevel copy: off/);
+    assert.match(notice.text, /Their email from this site: sent/); assert.doesNotMatch(notice.text, /GoHighLevel/);
     await captureLead(l, w.deps);
     assert.equal(w.outbox[2].idempotencyKey, mail.idempotencyKey, 'a double click is one email');
     assert.notEqual(mail.idempotencyKey, notice.idempotencyKey);
@@ -389,13 +375,13 @@ test('emails on: one email to the visitor, then the notice; a repeat carries the
   const k = (gap: string) => { const m = quizEmail(lead('team-quiz', { ...QUIZ, topGap: gap })); return idempotencyKey('quiz', 'pat@kim.org', m.subject, m.text); };
   assert.notEqual(k('gap-vision'), k('gap-hiring'), 'a retake with a new result still gets its email');
   // The workbook has no email of its own, whatever its switch says.
-  const wb = world({ forms: { workbook: { emailOn: true, ghlCopy: false } } });
+  const wb = world({ forms: { workbook: { emailOn: true } } });
   assert.equal((await captureLead(lead('workbook', WORKBOOK), wb.deps)).visitorEmail, 'none');
   assert.deepEqual(wb.outbox.map((m) => m.kind), ['notice']);
 });
 
 test('a failed visitor email is reported to Brett with the link to send by hand', async () => {
-  const w = world({ forms: { ebook: { emailOn: true, ghlCopy: false } }, mailFails: ['ebook'] });
+  const w = world({ forms: { ebook: { emailOn: true } }, mailFails: ['ebook'] });
   const r = await captureLead(lead('ebook', EBOOK), w.deps);
   assert.equal(r.visitorEmail, 'failed'); assert.equal(r.ok, true);
   const n = w.outbox.at(-1)!;
@@ -403,70 +389,28 @@ test('a failed visitor email is reported to Brett with the link to send by hand'
   assert.ok(n.text.includes(`Their email from this site did NOT go out (resend 500). Send the book by hand: ${BOOK_URL}`));
 });
 
-test('GoHighLevel copy: on, off, its address only from settings, test addresses skipped', async () => {
-  const on = world();
-  const r = await captureLead(lead('ebook', EBOOK), on.deps);
-  assert.equal(r.ghl, 'sent');
-  assert.deepEqual(on.ghl, [{ url: 'https://ghl.test/ebook', body: { firstName: 'Maria', lastName: 'DeLaCruz', email: 'Maria@Example.com', tags: ['rockstar ebook'] } }]);
-
-  // Each form goes to its own address, with the fields GoHighLevel has always received.
-  const speak = world(); await captureLead(lead('book-brett', SPEAK), speak.deps);
-  assert.equal(speak.ghl[0].url, 'https://ghl.test/book-brett');
-  const { form_id: _f, hp_leave_blank: _h, _elapsed_ms: _e, ...speakFields } = SPEAK; void _f; void _h; void _e;
-  assert.deepEqual(speak.ghl[0].body, speakFields);
-  const apply = world(); await captureLead(lead('masters-edge-apply', APPLY), apply.deps);
-  assert.equal(apply.ghl[0].url, 'https://ghl.test/apply'); assert.equal(apply.ghl[0].body.tags, 'me-lead, ME - Personal Coaching Interest');
-  const quiz = world(); await captureLead(lead('team-quiz', QUIZ), quiz.deps);
-  assert.equal(quiz.ghl[0].url, 'https://ghl.test/team');
-  assert.deepEqual(quiz.ghl[0].body, {
-    email: 'pat@kim.org', firstName: 'Pat Kim', name: 'Pat Kim', contactEmail: 'pat@kim.org', first_name: 'Pat Kim',
-    topGap: 'gap-vision', gapName: 'Gap #5: The Vision Gap (Communicate the Vision)', gapTag: 'gap-vision',
-    gapScores: [
-      'Gap #5: The Vision Gap (Communicate the Vision): 3', 'Gap #3: The Ownership Gap (Ownership & Control): 2',
-      'Gap #1: The Recognition Gap (Treat Them Like Rockstars): 1', 'Gap #4: The Feedback Gap (Feedback & Investing in Progress): 1',
-      'Gap #2: The Connection Gap (Make Them Feel Like Family): 0', 'Gap #6: The Hiring Gap (Hiring a Great Team): 0',
-    ].join('\n'),
-    gapAnswers: 'How much real ownership do your team members have?: They do exactly what I say, nothing more',
-    bookUrl: BOOK_URL, quizType: 'rockstar-team', source: 'rockstar-team-quiz', timestamp: '2027-01-01T12:00:00.000Z',
-  });
-  const wb = world();
-  await captureLead(lead('workbook', WORKBOOK), wb.deps);
-  await captureLead(lead('workbook', { ...WORKBOOK, event: 'completed' }), wb.deps);
-  assert.deepEqual(wb.ghl.map((g) => g.url), ['https://ghl.test/wb-started', 'https://ghl.test/wb-completed']);
-  const { form_id: _w, ...wbFields } = WORKBOOK; void _w;
-  assert.deepEqual(wb.ghl[0].body, wbFields);
-
-  const off = world({ forms: { ebook: { ghlCopy: false } } });
-  assert.equal((await captureLead(lead('ebook', EBOOK), off.deps)).ghl, 'off');
-  assert.equal(off.ghl.length, 0);
-
-  // Brett's own test addresses leave nothing in GoHighLevel, but show that the address is in place.
+test("Brett's test addresses: recognised, and their notice is marked [TEST]", async () => {
   const t = world();
   const tr = await captureLead(lead('ebook', { ...EBOOK, email: 'brett+edgetest-1@brettlechtenberg.com' }), t.deps);
-  assert.equal(tr.ghl, 'skipped-test'); assert.equal(t.ghl.length, 0);
+  assert.equal(tr.ok, true);
   assert.match(t.outbox[0].subject, /^\[TEST\] New lead: /);
   assert.ok(isTestEmail('Brett+EdgeTest-ebook@brettlechtenberg.com') && !isTestEmail('brett@brettlechtenberg.com') && !isTestEmail('brett+edgetest@evil.com'));
-
-  // No address in settings: nothing is posted anywhere, and Brett is told which setting is missing.
-  const missing = world();
-  missing.deps.env = {};
-  const m = await captureLead(lead('ebook', EBOOK), missing.deps);
-  assert.equal(m.ghl, 'no-webhook'); assert.equal(missing.ghl.length, 0); assert.equal(m.ok, true);
-  assert.match(missing.outbox[0].text, /address is missing from the site settings \(GHL_EBOOK_WEBHOOK_URL\)/);
-
-  const failed = world({ ghlStatus: 500 });
-  const f = await captureLead(lead('ebook', EBOOK), failed.deps);
-  assert.equal(f.ghl, 'failed'); assert.equal(f.ok, true);
-  assert.match(failed.outbox[0].text, /GoHighLevel did not receive its copy/);
 });
 
-test('no GoHighLevel address is written in the code', () => {
-  for (const file of ['src/content/lead-forms.ts', 'src/lib/lead.ts', 'src/lib/lead-route.ts', 'src/app/api/lead/route.ts', 'src/app/api/ghl-form/route.ts', 'src/app/api/team-lead/route.ts', 'src/app/api/workbook-lead/route.ts'])
-    assert.ok(!/leadconnectorhq|msgsndr|webhook-trigger/.test(readFileSync(new URL(`../${file}`, import.meta.url), 'utf8')), file);
+test('Stage 6: the three old form routes and every trace of the GoHighLevel copy are gone from src/', () => {
+  const at = (path: string) => new URL(`../${path}`, import.meta.url);
+  for (const route of ['ghl-form', 'team-lead', 'workbook-lead']) assert.ok(!existsSync(at(`src/app/api/${route}/route.ts`)), route);
+  const files = (readdirSync(at('src'), { recursive: true }) as string[]).filter((f) => /\.[a-z0-9]+$/i.test(f));
+  assert.ok(files.length > 100 && files.includes('lib/lead.ts'), 'src/ was read');
+  const trace = /GHL_[A-Z0-9_]*_URL|ghlCopy|ghlEnv|leadconnectorhq|msgsndr|webhook-trigger/;
+  for (const file of files) {
+    const found = trace.exec(readFileSync(at(`src/${file}`), 'latin1'));
+    assert.equal(found, null, `src/${file}: ${found?.[0]}`);
+  }
 });
 
 test('the CRM is down: the lead still reaches Brett, and the notice says so', async () => {
-  const w = world({ forms: { ebook: { emailOn: true, ghlCopy: false } } });
+  const w = world({ forms: { ebook: { emailOn: true } } });
   w.crm.setDown(true);
   const r = await captureLead(lead('ebook', EBOOK), w.deps);
   assert.equal(r.ok, true); assert.equal(r.crm.ok, false); assert.equal(r.consent, 'no-person');
@@ -486,46 +430,40 @@ test('the CRM is down: the lead still reaches Brett, and the notice says so', as
 });
 
 test('everything down: the visitor is told, never a false success', async () => {
-  const w = world({ ghlStatus: 500, mailFails: ['notice'] });
+  const w = world({ mailFails: ['notice'] });
   w.crm.setDown(true);
   const r = await captureLead(lead('book-brett', SPEAK), w.deps);
   assert.equal(r.ok, false); assert.equal(r.noticeSent, false);
   // The notice alone is enough for a person to see it.
-  const onlyMail = world({ ghlStatus: 500 });
+  const onlyMail = world();
   onlyMail.crm.setDown(true);
   assert.equal((await captureLead(lead('book-brett', SPEAK), onlyMail.deps)).ok, true);
 });
 
 test('the notice to Brett lists what they sent', () => {
   const l = lead('book-brett', SPEAK);
-  const n = newLeadNotice(l, { crm: { ok: true, personId: 'p', opportunityId: 'c', isNewPerson: true, isNewCard: true, noted: true }, consent: 'granted', ghl: 'sent', visitorEmail: 'off' });
+  const n = newLeadNotice(l, { crm: { ok: true, personId: 'p', opportunityId: 'c', isNewPerson: true, isNewCard: true, noted: true }, consent: 'granted', visitorEmail: 'off' });
   assert.equal(n.subject, 'New lead: Speaking inquiry · Dana Reyes');
-  for (const want of ['Name: Dana Reyes', 'Email: dana@acme.com', 'Phone: (801) 555-0143', 'Form: Speaking inquiry (Book Brett form (brettlechtenberg.com/book-brett))', 'Event type: Corporate Keynote', 'Your CRM: saved (card "BL · Speaking inquiry · Dana Reyes")', 'OK to be emailed: recorded', 'Their email from this site: off for now', 'GoHighLevel copy: sent'])
+  for (const want of ['Name: Dana Reyes', 'Email: dana@acme.com', 'Phone: (801) 555-0143', 'Form: Speaking inquiry (Book Brett form (brettlechtenberg.com/book-brett))', 'Event type: Corporate Keynote', 'Your CRM: saved (card "BL · Speaking inquiry · Dana Reyes")', 'OK to be emailed: recorded', 'Their email from this site: off for now'])
     assert.ok(n.text.includes(want), want);
   assert.ok(!n.text.includes('TO DO:') && !/\n\n\n/.test(n.text));
+  assert.ok(n.text.endsWith('Their email from this site: off for now\n\nReply to this email to write to them directly.'));
 });
 
-test('the switches: no form can send the visitor two emails', () => {
+test('the switches: no form has a GoHighLevel copy, so no form can send the visitor two emails', () => {
   for (const id of Object.keys(LEAD_FORMS) as LeadFormId[]) {
     const f = LEAD_FORMS[id];
-    assert.ok(!(f.emailOn && f.ghlCopy), `${id}: its own email and GoHighLevel's copy are both on`);
-    // Since Stage 4 the site sends every follow-up email itself: GoHighLevel gets no copy of any form, the application included.
-    assert.equal(f.ghlCopy, false, id);
+    // Since Stage 6 the GoHighLevel copy does not exist: emailOn is the only switch.
+    assert.ok(!('ghlCopy' in f) && !('ghlEnv' in f), id);
     assert.ok(f.consent.includes('Brett Lechtenberg') && /unsubscribe/i.test(f.consent), id);
   }
   // No form is excepted from the rule any more.
   assert.doesNotMatch(readFileSync(new URL('../src/content/lead-forms.ts', import.meta.url), 'utf8'), /BOTH_ALLOWED/);
 });
 
-test('the live switches: every form\'s own email on (the workbook has none), GoHighLevel copy off for all five', () => {
-  const live = Object.fromEntries((Object.keys(LEAD_FORMS) as LeadFormId[]).map((id) => [id, [LEAD_FORMS[id].emailOn, LEAD_FORMS[id].ghlCopy]]));
-  assert.deepEqual(live, {
-    ebook: [true, false],
-    'team-quiz': [true, false],
-    'masters-edge-apply': [true, false],
-    'book-brett': [true, false],
-    workbook: [false, false],
-  });
+test('the live switches: every form\'s own email on (the workbook has none)', () => {
+  const live = Object.fromEntries((Object.keys(LEAD_FORMS) as LeadFormId[]).map((id) => [id, LEAD_FORMS[id].emailOn]));
+  assert.deepEqual(live, { ebook: true, 'team-quiz': true, 'masters-edge-apply': true, 'book-brett': true, workbook: false });
 });
 
 //------------------------------------------------------------------------------
@@ -550,7 +488,7 @@ test('Follow-Up List: every form hands over who they are, the form, and what the
     assert.deepEqual(w.scheduled, [want[formId]], formId);
     const notice = w.outbox.at(-1)!;
     assert.equal(notice.kind, 'notice');
-    assert.match(notice.text, /\nGoHighLevel copy: sent\nFollow-Up List: added\n\nReply to this email/, formId);
+    assert.ok(notice.text.includes(`\nTheir email from this site: ${formId === 'workbook' ? 'none for this form' : 'off for now'}\nFollow-Up List: added\n\nReply to this email`), formId);
     assert.ok(!notice.subject.startsWith('Action needed'), formId);
   }
   const done = world({ followups: { ok: true, added: 1 } });
@@ -577,7 +515,7 @@ test('Follow-Up List: Brett\'s test addresses are never added, and their notice 
 
 test('Follow-Up List: a failure never blocks or fails the lead; Brett is told', async () => {
   for (const followups of [{ ok: false, added: 0, error: 'Supabase POST bl_followups 500' }, 'throws'] as const) {
-    const w = world({ forms: { ebook: { emailOn: true, ghlCopy: false } }, followups });
+    const w = world({ forms: { ebook: { emailOn: true } }, followups });
     const r = await captureLead(lead('ebook', EBOOK), w.deps);
     const reason = followups === 'throws' ? 'database unreachable' : 'Supabase POST bl_followups 500';
     assert.equal(r.ok, true);

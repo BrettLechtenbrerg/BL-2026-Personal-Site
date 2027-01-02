@@ -8,7 +8,6 @@ import {
   BOOK_TITLE,
   BOOK_URL,
   BRETT_EMAIL,
-  GHL_GAP_NAMES,
   LEAD_FORMS,
   QUIZ_GAPS,
   SITE,
@@ -30,8 +29,6 @@ export interface Lead {
   quiz?: { topGap: QuizGapId; scores: [QuizGapId, number][]; answers: [string, string][] };
   /** Workbook only. */
   event?: "started" | "completed";
-  /** What GoHighLevel has always received for this form, field names unchanged. */
-  ghlPayload: Record<string, unknown>;
   /** False when an older copy of a page (no consent line under the button) sent it. */
   consentShown: boolean;
 }
@@ -78,7 +75,7 @@ export interface LeadDeps extends TwentyDeps {
   grantConsent?: (contactId: string, source: string) => Promise<ConsentResult>;
   /** Puts the lead's personal touches on the Follow-Up List (/hub/follow-ups). Never blocks or fails the lead. */
   scheduleFollowups?: (lead: FollowupLead) => Promise<FollowupResult>;
-  /** Settings (Vercel env): the GoHighLevel webhook addresses live only here. */
+  /** Settings (Vercel env); tests pass their own. */
   env?: Record<string, string | undefined>;
   /** The switches per form; tests pass their own. */
   forms?: Record<LeadFormId, LeadForm>;
@@ -90,16 +87,16 @@ const clean = (v: unknown, max: number) =>
   typeof v === "string" ? v.replace(/[\u0000-\u001f]/g, " ").trim().slice(0, max) : "";
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const MAX_BODY_CHARS = 20_000;
-// Added by useBotProtection; never stored or forwarded.
-const NOT_FORWARDED = ["form", "form_id", "hp_leave_blank", "_elapsed_ms"];
+// Added by useBotProtection; never stored, and not counted in the size limit.
+const NOT_COUNTED = ["form", "form_id", "hp_leave_blank", "_elapsed_ms"];
 
 export const splitName = (full: unknown) => {
   const [firstName = "", ...rest] = clean(full, 120).split(/\s+/);
   return { firstName, lastName: rest.join(" ") };
 };
 
-// Brett's live-test addresses (brett+edgetest...@brettlechtenberg.com): never forwarded to GoHighLevel, so tests
-// leave nothing there; the Twenty records made with them go to the CRM trash after each test.
+// Brett's live-test addresses (brett+edgetest...@brettlechtenberg.com): never put on the Follow-Up List; the Twenty
+// records made with them go to the CRM trash after each test.
 export const isTestEmail = (email: string) => /^brett\+edgetest[a-z0-9-]*@brettlechtenberg\.com$/i.test(email.trim());
 
 const line = (label: string, v: unknown, max = 2000) => {
@@ -113,15 +110,15 @@ const bad = (error: string, status = 400): Checked => ({ ok: false, error, statu
 export function validateLead(
   formId: unknown,
   body: Record<string, unknown>,
-  opts: { consentShown?: boolean; now?: Date } = {},
+  opts: { consentShown?: boolean } = {},
 ): Checked {
   if (!isLeadFormId(formId)) return bad("Unknown form.");
   const email = clean(body.email, 200).toLowerCase();
   if (!EMAIL_RE.test(email)) return bad("Please enter a valid email address.");
 
-  const passthrough: Record<string, unknown> = { ...body };
-  for (const k of NOT_FORWARDED) delete passthrough[k];
-  if (JSON.stringify(passthrough).length > MAX_BODY_CHARS) return bad("That is too long to send.", 413);
+  const counted: Record<string, unknown> = { ...body };
+  for (const k of NOT_COUNTED) delete counted[k];
+  if (JSON.stringify(counted).length > MAX_BODY_CHARS) return bad("That is too long to send.", 413);
 
   const base = {
     formId,
@@ -129,7 +126,6 @@ export function validateLead(
     phone: clean(body.phone, 40),
     company: "",
     details: [] as string[],
-    ghlPayload: passthrough,
     consentShown: opts.consentShown ?? true,
   };
 
@@ -216,23 +212,6 @@ export function validateLead(
         firstName,
         lastName,
         quiz: { topGap: gap, scores, answers },
-        // The same fields, in the same words, as the old /api/team-lead.
-        ghlPayload: {
-          email,
-          firstName: name,
-          name,
-          contactEmail: email,
-          first_name: name,
-          topGap: gap,
-          gapName: GHL_GAP_NAMES[gap],
-          gapTag: gap,
-          gapScores: scores.map(([g, s]) => `${GHL_GAP_NAMES[g]}: ${s}`).join("\n"),
-          gapAnswers: answers.map(([q, a]) => `${q}: ${a}`).join("\n"),
-          bookUrl: BOOK_URL,
-          quizType: "rockstar-team",
-          source: "rockstar-team-quiz",
-          timestamp: (opts.now ?? new Date()).toISOString(),
-        },
       },
     };
   }
@@ -457,31 +436,23 @@ async function send(deps: LeadDeps, m: Omit<OutgoingEmail, "idempotencyKey">): P
   }
 }
 
-export type GhlStatus = "sent" | "failed" | "skipped-test" | "no-webhook" | "off";
 export type VisitorEmailStatus = "sent" | "failed" | "off" | "none";
 export type ConsentStatus = ConsentResult | "failed" | "not-shown" | "no-person";
 // "already": they had every step this form gives. "not-set-up": the table is not in the database yet. "off": no list handed in.
 export type FollowupStatus = "added" | "already" | "failed" | "not-set-up" | "skipped-test" | "off";
 
 export interface CaptureResult {
-  /** The lead landed somewhere a person will see it (the CRM, GoHighLevel or Brett's inbox). */
+  /** The lead landed somewhere a person will see it (the CRM or Brett's inbox). */
   ok: boolean;
   crm: CrmResult;
   consent: ConsentStatus;
   consentError?: string;
-  ghl: GhlStatus;
   visitorEmail: VisitorEmailStatus;
   visitorEmailError?: string;
   followups: FollowupStatus;
   followupsError?: string;
   noticeSent: boolean;
 }
-
-/** The setting that holds this lead's GoHighLevel address (the workbook has one for "completed"). */
-export const ghlEnvName = (lead: Lead, forms: Record<LeadFormId, LeadForm> = LEAD_FORMS) => {
-  const names = forms[lead.formId].ghlEnv;
-  return lead.event === "completed" && names.completed ? names.completed : names.default;
-};
 
 const followupLine = (r: { followups?: FollowupStatus; followupsError?: string }) =>
   r.followups === "added"
@@ -502,10 +473,6 @@ export function newLeadNotice(
     r.crm.ok ? "" : `Your CRM did NOT save it (${r.crm.error}). Add them by hand.`,
     r.visitorEmail === "failed"
       ? `Their email from this site did NOT go out (${r.visitorEmailError ?? "unknown reason"}).${form.giftUrl ? ` Send the book by hand: ${form.giftUrl}` : " Reply to them by hand."}`
-      : "",
-    r.ghl === "failed" ? "GoHighLevel did not receive its copy, so its emails for this form did not go out. Follow up by hand." : "",
-    r.ghl === "no-webhook"
-      ? `GoHighLevel's copy is on for this form, but its address is missing from the site settings (${ghlEnvName(lead, forms)}), so GoHighLevel's emails did not go out. Follow up by hand.`
       : "",
     r.consent === "failed" ? `Their OK to be emailed did NOT save (${r.consentError ?? "unknown reason"}).` : "",
   ].filter(Boolean);
@@ -528,9 +495,6 @@ export function newLeadNotice(
     `Their email from this site: ${
       { sent: "sent", failed: "NOT sent", off: "off for now", none: "none for this form" }[r.visitorEmail]
     }`,
-    `GoHighLevel copy: ${
-      { sent: "sent", failed: "FAILED", "skipped-test": "skipped (test address)", "no-webhook": "address missing in settings", off: "off" }[r.ghl]
-    }`,
     ...followupLine(r),
     "",
     "Reply to this email to write to them directly.",
@@ -540,30 +504,14 @@ export function newLeadNotice(
   return { subject: `${flag}New lead: ${form.label}${lead.event ? ` (${lead.event})` : ""} · ${who}`, text: lines.join("\n") };
 }
 
-// One intake for every form: CRM and GoHighLevel's copy side by side, then consent, the Follow-Up List, the
-// visitor's email (when on) and the notice to Brett. Nothing here throws.
+// One intake for every form: the CRM, then consent, the Follow-Up List, the visitor's email (when on) and the
+// notice to Brett. Nothing here throws.
 export async function captureLead(lead: Lead, deps: LeadDeps = {}): Promise<CaptureResult> {
   const forms = formsOf(deps);
   const form = forms[lead.formId];
   const env = deps.env ?? process.env;
-  const f = deps.fetch ?? fetch;
 
-  const url = (env[ghlEnvName(lead, forms)] ?? "").trim();
-  let ghl: GhlStatus = !form.ghlCopy ? "off" : !/^https?:\/\//.test(url) ? "no-webhook" : isTestEmail(lead.email) ? "skipped-test" : "sent";
-  const ghlCall: Promise<boolean | null> =
-    ghl === "sent"
-      ? f(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(lead.ghlPayload) })
-          .then((r) => {
-            if (!r.ok) console.error(`[lead] ${lead.formId} GoHighLevel copy failed:`, r.status);
-            return r.ok;
-          })
-          .catch((e) => {
-            console.error(`[lead] ${lead.formId} GoHighLevel copy error:`, e instanceof Error ? e.message : e);
-            return false;
-          })
-      : Promise.resolve(null);
-  const [crm, ghlOk] = await Promise.all([recordLead(lead, deps), ghlCall]);
-  if (ghlOk === false) ghl = "failed";
+  const crm = await recordLead(lead, deps);
   if (!crm.ok) console.error(`[lead] ${lead.formId} CRM write failed:`, crm.error);
 
   let consent: ConsentStatus = !lead.consentShown ? "not-shown" : !crm.ok ? "no-person" : "failed";
@@ -619,7 +567,7 @@ export async function captureLead(lead: Lead, deps: LeadDeps = {}): Promise<Capt
     }
   }
 
-  const partial = { crm, consent, consentError, ghl, visitorEmail, visitorEmailError, followups, followupsError };
+  const partial = { crm, consent, consentError, visitorEmail, visitorEmailError, followups, followupsError };
   const notice = await send(deps, {
     kind: "notice",
     to: deps.noticeTo ?? env.LEAD_NOTICE_TO ?? BRETT_EMAIL,
@@ -628,5 +576,5 @@ export async function captureLead(lead: Lead, deps: LeadDeps = {}): Promise<Capt
   });
   if (!notice.ok) console.error(`[lead] ${lead.formId} notice to Brett failed:`, notice.error);
 
-  return { ok: crm.ok || ghl === "sent" || notice.ok, ...partial, noticeSent: notice.ok };
+  return { ok: crm.ok || notice.ok, ...partial, noticeSent: notice.ok };
 }

@@ -13,7 +13,7 @@ import {
   ALSO_SKIPPED, APPLICATION_EMAILS_FROM, MAX_ATTEMPTS, MAX_EMAILS_PER_RUN, NO_ADDRESS_WORDS, PREVIEW_UNSUBSCRIBE_URL, SETUP_WORDS, decideEmail, emailFooter, emailSetup, followupIdempotencyKey, hubMessageIdFor, runFollowupEmails,
   previewEmail, type Consent, type HubLogRow, type OutgoingFollowup, type PersonRow, type SendDeps,
 } from '../src/lib/followup-send.ts';
-import { BRETT_EMAIL, LEAD_FORMS, QUIZ_GAPS, type QuizGapId } from '../src/content/lead-forms.ts';
+import { BRETT_EMAIL, QUIZ_GAPS, type QuizGapId } from '../src/content/lead-forms.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const DOC = read('../docs/crm/FOLLOWUP-EMAILS-FOR-BRETT.md');
@@ -387,7 +387,6 @@ test('skip rules: rows that are not this run\'s business are left exactly as the
 //------------------------------------------------------------------------------
 const ADDRESS = 'PO Box 000, Test City, UT 00000';
 const unsubLink = (personId: string) => `https://www.brettlechtenberg.com/api/unsubscribe?token=${personId}.test-signature`;
-const FORMS_GHL_OFF = Object.fromEntries(Object.keys(LEAD_FORMS).map((id) => [id, { ghlCopy: false }]));
 
 function world(rows: FollowupRow[], opts: { consent?: Record<string, Exclude<Consent, 'unknown'> | 'throws'>; sendFails?: (m: OutgoingFollowup, n: number) => string | null } = {}) {
   const table = rows.map((r) => ({ ...r }));
@@ -401,7 +400,6 @@ function world(rows: FollowupRow[], opts: { consent?: Record<string, Exclude<Con
     const nowIso = o.nowIso ?? `${todayYmd}T14:30:00.000Z`;
     return {
       switchValue: 'on', mailingAddress: ADDRESS, replyTo: BRETT_EMAIL, todayYmd, nowIso, batchId: '00000000-0000-4000-8000-000000000001',
-      forms: FORMS_GHL_OFF,
       unsubscribeUrl: unsubLink,
       consent: async (personId) => {
         calls.consent++;
@@ -782,33 +780,18 @@ test('failed, then retried on later runs, up to 3 tries and never past the 3-day
   assert.deepEqual([thrown.get('t1').status, thrown.get('t1').error, thrown.get('t2').status], ['failed', 'socket hang up', 'sent']);
 });
 
-test('application emails F8 to F10 are held while GoHighLevel still gets a copy of that form', async () => {
+test('application emails F8 to F10 go out with the rest: nothing is held for GoHighLevel any more', async () => {
   const steps = ['f8-apply-day4', 'f9-apply-day10', 'f10-apply-day21'] as const;
   const rows: FollowupRow[] = [
-    ...steps.map((step, i) => emailRow(step, { id: `ghl-${i}`, email: `apply${i}@example.com`, person_id: `pa-${i}` })),
+    ...steps.map((step, i) => emailRow(step, { id: `apply-${i}`, email: `apply${i}@example.com`, person_id: `pa-${i}` })),
     emailRow('f6-speaking-day4', { id: 'speaking', email: 'dana@example.com', person_id: 'pd' }),
   ];
-  const on = { ...FORMS_GHL_OFF, 'masters-edge-apply': { ghlCopy: true } };
   const w = world(rows);
-  const before = w.table.map((r) => ({ ...r }));
-  const out = await w.run({ forms: on });
-  assert.deepEqual([out.sent, out.held, out.skipped], [1, 3, 0]);
-  assert.deepEqual(w.sent.map((m) => m.to), ['dana@example.com']);
-  assert.deepEqual(out.notes, ['held: GoHighLevel still gets a copy of the "masters-edge-apply" form, so its own emails are still going out']);
-  // Held rows are untouched.
-  assert.deepEqual(w.table.slice(0, 3), before.slice(0, 3));
-  // Still held 3 days on; after that the late rule closes them, unsent.
-  assert.equal((await w.run({ forms: on, todayYmd: addDays(TODAY, 3) })).held, 3);
-  const day4 = await w.run({ forms: on, todayYmd: addDays(TODAY, 4) });
-  assert.deepEqual([day4.skipped, day4.held, w.tried.length], [3, 0, 1]);
-  // Once the copy is off for that form, they go.
-  const off = world(rows.slice(0, 3));
-  assert.equal((await off.run({ forms: FORMS_GHL_OFF })).sent, 3);
-  // With nothing handed in, the site's own switches decide. Since 2 Jan 2027 no form has a GoHighLevel copy, so they go.
-  const real = world(rows.slice(0, 3));
-  const r = await real.run({ forms: undefined });
-  assert.deepEqual([r.sent, r.held], [3, 0]);
-  for (const [id, form] of Object.entries(LEAD_FORMS)) assert.equal(form.ghlCopy, false, id);
+  const out = await w.run();
+  assert.deepEqual([out.sent, out.held, out.skipped], [4, 0, 0]);
+  assert.deepEqual(out.notes, []);
+  assert.deepEqual(w.sent.map((m) => m.to).sort(), ['apply0@example.com', 'apply1@example.com', 'apply2@example.com', 'dana@example.com']);
+  assert.deepEqual(w.table.map((r) => r.status), ['sent', 'sent', 'sent', 'sent']);
 });
 
 test('someone who applied while GoHighLevel still got the application never gets F8 to F10', async () => {
@@ -838,7 +821,7 @@ test('someone who applied while GoHighLevel still got the application never gets
 // The instant emails did not change when they began sharing compose() with the follow-ups
 //------------------------------------------------------------------------------
 test('the four approved instant emails (all six quiz results) are byte for byte what they were before Stage 4', () => {
-  const base = { firstName: "Al <b>&'\"", lastName: 'Lee', email: 'a@b.co', phone: '', company: 'Acme & Co', details: [], ghlPayload: {}, consentShown: true };
+  const base = { firstName: "Al <b>&'\"", lastName: 'Lee', email: 'a@b.co', phone: '', company: 'Acme & Co', details: [], consentShown: true };
   const lead = (formId: string, extra: object = {}) => ({ ...base, formId, ...extra }) as unknown as Lead;
   const out: unknown[] = [ebookEmail(lead('ebook')), bookBrettEmail(lead('book-brett')), applyEmail(lead('masters-edge-apply'))];
   for (const gap of GAP_IDS) out.push(quizEmail(lead('team-quiz', { quiz: { topGap: gap, scores: [], answers: [] } })));

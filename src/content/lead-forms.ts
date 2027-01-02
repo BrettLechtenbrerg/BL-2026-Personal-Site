@@ -1,11 +1,8 @@
 // The five public forms on brettlechtenberg.com and how each one is handled (Edge cutover, Part B, Stage 1; 1 Jan 2027).
 // No imports: the pages, /api/lead and node --test all load it.
 //
-// The two switches per form:
+// The switch per form:
 //   emailOn  - this site sends the visitor's email. Brett OK'd the wording on 1 Jan 2027 (docs/crm/LEAD-EMAILS-FOR-BRETT.md).
-//   ghlCopy  - GoHighLevel still gets a copy, so its own emails keep going out. Off for all five forms since
-//              2 Jan 2027 (Stage 4): the site's own follow-up emails (src/lib/followup-emails.ts) took over.
-// Never both on for one form (the visitor would get two emails); scripts/lead-unit-test.ts checks it.
 
 export const SITE = "https://www.brettlechtenberg.com";
 export const BRETT_EMAIL = "brett@brettlechtenberg.com";
@@ -31,16 +28,6 @@ export const QUIZ_GAPS = {
 } as const;
 export type QuizGapId = keyof typeof QUIZ_GAPS;
 
-// The names GoHighLevel's quiz workflow has always received (old /api/team-lead); kept word for word.
-export const GHL_GAP_NAMES: Record<QuizGapId, string> = {
-  "gap-recognition": "Gap #1: The Recognition Gap (Treat Them Like Rockstars)",
-  "gap-connection": "Gap #2: The Connection Gap (Make Them Feel Like Family)",
-  "gap-ownership": "Gap #3: The Ownership Gap (Ownership & Control)",
-  "gap-feedback": "Gap #4: The Feedback Gap (Feedback & Investing in Progress)",
-  "gap-vision": "Gap #5: The Vision Gap (Communicate the Vision)",
-  "gap-hiring": "Gap #6: The Hiring Gap (Hiring a Great Team)",
-};
-
 export interface LeadForm {
   /** Short name used in the CRM card: "BL · <label> · <name>". */
   label: string;
@@ -52,9 +39,6 @@ export interface LeadForm {
   /** Which email the visitor gets from this site once emailOn is true. */
   email: "ebook" | "quiz" | "book-brett" | "masters-edge-apply" | null;
   emailOn: boolean;
-  ghlCopy: boolean;
-  /** Names of the settings (Vercel env) holding this form's GoHighLevel webhook address. Never the address itself. */
-  ghlEnv: { default: string; completed?: string };
 }
 
 export const LEAD_FORMS = {
@@ -65,8 +49,6 @@ export const LEAD_FORMS = {
     giftUrl: BOOK_URL,
     email: "ebook",
     emailOn: true,
-    ghlCopy: false,
-    ghlEnv: { default: "GHL_EBOOK_WEBHOOK_URL" },
   },
   "team-quiz": {
     label: "Rockstar Team quiz",
@@ -75,8 +57,6 @@ export const LEAD_FORMS = {
     giftUrl: BOOK_URL,
     email: "quiz",
     emailOn: true,
-    ghlCopy: false,
-    ghlEnv: { default: "GHL_TEAM_WEBHOOK_URL" },
   },
   // Its GoHighLevel nurture emails are replaced by F8 to F10 (Stage 4), so GoHighLevel no longer gets a copy.
   "masters-edge-apply": {
@@ -86,8 +66,6 @@ export const LEAD_FORMS = {
     giftUrl: null,
     email: "masters-edge-apply",
     emailOn: true,
-    ghlCopy: false,
-    ghlEnv: { default: "GHL_APPLY_WEBHOOK_URL" },
   },
   "book-brett": {
     label: "Speaking inquiry",
@@ -96,8 +74,6 @@ export const LEAD_FORMS = {
     giftUrl: null,
     email: "book-brett",
     emailOn: true,
-    ghlCopy: false,
-    ghlEnv: { default: "GHL_BOOK_BRETT_WEBHOOK_URL" },
   },
   workbook: {
     label: "Master's Edge workbook",
@@ -106,8 +82,6 @@ export const LEAD_FORMS = {
     giftUrl: null,
     email: null,
     emailOn: false,
-    ghlCopy: false,
-    ghlEnv: { default: "GHL_WORKBOOK_STARTED_URL", completed: "GHL_WORKBOOK_COMPLETED_URL" },
   },
 } as const satisfies Record<string, LeadForm>;
 

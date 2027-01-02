@@ -21,7 +21,7 @@
 //==============================================================================
 
 import { createHash } from 'node:crypto';
-import { LEAD_FORMS, QUIZ_GAPS, SITE } from '../content/lead-forms.ts';
+import { QUIZ_GAPS, SITE } from '../content/lead-forms.ts';
 import { esc, isTestEmail } from './lead.ts';
 import { EMAIL_LATE_DAYS, FRESH_START, STEPS, daysBetween, isEmailStep, type EmailStepKey, type FollowupRow, type StepKey } from './followups.ts';
 import { emailNumber, followupEmail, gapFromDetail, needsQuizGap } from './followup-emails.ts';
@@ -225,8 +225,6 @@ export interface SendDeps {
   logMessage: (entry: HubLogRow) => Promise<void>;
   /** True when the job is close to its time limit: the rest waits for the next run. */
   outOfTime?: () => boolean;
-  /** The switches per form; tests pass their own. */
-  forms?: Record<string, { ghlCopy: boolean }>;
 }
 
 export interface RunSummary {
@@ -294,7 +292,6 @@ export async function runFollowupEmails(deps: SendDeps): Promise<RunSummary> {
   const people = new Map<string, PersonRow[]>();
   for (const r of await deps.rowsFor([...new Set(due.map((d) => d.email))])) people.set(r.email, [...(people.get(r.email) ?? []), r]);
 
-  const forms: Record<string, { ghlCopy: boolean } | undefined> = deps.forms ?? LEAD_FORMS;
   const consents = new Map<string, Consent>();
   const notes = new Set<string>();
   const hold = (note: string) => { out.held++; notes.add(note); };
@@ -335,10 +332,6 @@ export async function runFollowupEmails(deps: SendDeps): Promise<RunSummary> {
       if (noTime) { hold('held for the next run: the job was close to its time limit'); continue; }
       if (decision.do === 'hold') { hold(decision.reason); continue; }
       if (!row.person_id) continue;
-      if (forms[row.form_id]?.ghlCopy) {
-        hold(`held: GoHighLevel still gets a copy of the "${row.form_id}" form, so its own emails are still going out`);
-        continue;
-      }
 
       const mail = followupEmail(row);
       const unsubscribeUrl = linkFor(deps, row.person_id);
